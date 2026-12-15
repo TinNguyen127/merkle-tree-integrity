@@ -193,6 +193,6 @@ Sau đó xóa luôn `data_store`, `snapshots` trong thư mục dự án, vì d�
 
 ## Giấy phép
 
-Phát hành theo giấy phép MIT — xem tệp [LICENSE](LICENSE). Bạn được tự do sử dụng, sửa đổi và phân phối lại mã nguồn, với điều kiện giữ nguyên thông tin bản quyền của nhóm tác giả.
+Phát hành theo giấy phép MIT — xem tệp [LICENSE](LICENSE). Bạn được tự do sử dụng, sửa đổi và phân phối lại mã nguồn, với điều kiện giữ nguyên thông tin bản quyền của tác giả.
 
 © 2026 Nguyễn Chánh Tín — Trường Đại học Công Thương TP.HCM (HUIT).
