@@ -1,0 +1,8 @@
+data_store/
+snapshots/
+nhat_ky_tan_cong.jsonl
+__pycache__/
+*.pyc
+chaincode/vendor/
+.venv/
+*.log
