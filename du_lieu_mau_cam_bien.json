@@ -1,0 +1,117 @@
+{
+  "mo_ta": "Bộ dữ liệu mẫu cố định: 4 cảm biến nhiệt độ/độ ẩm, mỗi cảm biến 4 lần đo (mỗi 15 phút) = 16 bản ghi. Dùng khi cần kết quả lặp lại được (cùng dữ liệu -> cùng Merkle Root).",
+  "ban_ghi": [
+    {
+      "sensor_id": "sensor-00",
+      "seq": 0,
+      "temperature": 25.1,
+      "humidity": 60.0,
+      "timestamp": "2026-10-01T08:00:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-00",
+      "seq": 1,
+      "temperature": 25.3,
+      "humidity": 60.4,
+      "timestamp": "2026-10-01T08:15:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-00",
+      "seq": 2,
+      "temperature": 25.0,
+      "humidity": 60.8,
+      "timestamp": "2026-10-01T08:30:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-00",
+      "seq": 3,
+      "temperature": 25.4,
+      "humidity": 61.2,
+      "timestamp": "2026-10-01T08:45:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-01",
+      "seq": 0,
+      "temperature": 26.3,
+      "humidity": 62.5,
+      "timestamp": "2026-10-01T08:00:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-01",
+      "seq": 1,
+      "temperature": 26.5,
+      "humidity": 62.9,
+      "timestamp": "2026-10-01T08:15:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-01",
+      "seq": 2,
+      "temperature": 26.2,
+      "humidity": 63.3,
+      "timestamp": "2026-10-01T08:30:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-01",
+      "seq": 3,
+      "temperature": 26.6,
+      "humidity": 63.7,
+      "timestamp": "2026-10-01T08:45:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-02",
+      "seq": 0,
+      "temperature": 24.8,
+      "humidity": 65.0,
+      "timestamp": "2026-10-01T08:00:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-02",
+      "seq": 1,
+      "temperature": 25.0,
+      "humidity": 65.4,
+      "timestamp": "2026-10-01T08:15:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-02",
+      "seq": 2,
+      "temperature": 24.7,
+      "humidity": 65.8,
+      "timestamp": "2026-10-01T08:30:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-02",
+      "seq": 3,
+      "temperature": 25.1,
+      "humidity": 66.2,
+      "timestamp": "2026-10-01T08:45:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-03",
+      "seq": 0,
+      "temperature": 27.0,
+      "humidity": 67.5,
+      "timestamp": "2026-10-01T08:00:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-03",
+      "seq": 1,
+      "temperature": 27.2,
+      "humidity": 67.9,
+      "timestamp": "2026-10-01T08:15:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-03",
+      "seq": 2,
+      "temperature": 26.9,
+      "humidity": 68.3,
+      "timestamp": "2026-10-01T08:30:00+07:00"
+    },
+    {
+      "sensor_id": "sensor-03",
+      "seq": 3,
+      "temperature": 27.3,
+      "humidity": 68.7,
+      "timestamp": "2026-10-01T08:45:00+07:00"
+    }
+  ]
+}

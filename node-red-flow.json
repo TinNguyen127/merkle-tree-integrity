@@ -1,0 +1,3215 @@
+[
+ {
+  "id": "klcn7de6a22dff5e",
+  "type": "tab",
+  "label": "01 · Xác thực toàn vẹn dữ liệu (Merkle Tree)",
+  "disabled": false,
+  "info": "Cảm biến IoT → Gateway (SHA-256, Merkle Tree) → Hyperledger Fabric.\nYêu cầu: mạng Fabric đã bật và python3 app.py đang chạy (cổng 5000).\nNút có chữ (double-click…): mở nút, nhập giá trị vào payload, Done → Deploy rồi bấm nút."
+ },
+ {
+  "id": "klcn2860c53d3346",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Cảm biến IoT gửi lô mới",
+  "x": 264,
+  "y": 100,
+  "wires": [
+   [
+    "klcn07f12d089ea3"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"co_dinh\": false}",
+  "payloadType": "json",
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn71c6009760c4",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Gửi bộ dữ liệu mẫu cố định",
+  "x": 264,
+  "y": 160,
+  "wires": [
+   [
+    "klcn07f12d089ea3"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"co_dinh\": true}",
+  "payloadType": "json",
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn07f12d089ea3",
+  "type": "http request",
+  "z": "klcn7de6a22dff5e",
+  "name": "POST /api/du-lieu/thu-thap",
+  "x": 624,
+  "y": 100,
+  "wires": [
+   [
+    "klcn9a5b2598e1c7"
+   ]
+  ],
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/du-lieu/thu-thap",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn9a5b2598e1c7",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 100,
+  "wires": [
+   [
+    "klcnfcef9a56dac3"
+   ],
+   [
+    "klcnb5f24285e982"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcnb5f24285e982",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi thu thập",
+  "x": 944,
+  "y": 160,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcnfcef9a56dac3",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "① Cảm biến IoT · gửi bản ghi",
+  "x": 1334,
+  "y": 100,
+  "wires": [
+   [
+    "klcna5f0deddf0c7"
+   ]
+  ],
+  "func": "// ① Cảm biến IoT · gửi bản ghi\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Cảm biến gửi dữ liệu/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = (d.so_ban_ghi || \"?\") + \" bản ghi · 4 cảm biến × 4 lần đo\" + (d.co_dinh ? \" · bộ mẫu cố định\" : \"\");\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcna5f0deddf0c7",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "② Gateway · băm SHA-256 từng bản ghi",
+  "x": 1714,
+  "y": 100,
+  "wires": [
+   [
+    "klcnd62b6ac1f1ec"
+   ]
+  ],
+  "func": "// ② Gateway · băm SHA-256 từng bản ghi\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Băm từng bản ghi/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nif (d.cay) text = d.cay[0].length + \" nút lá · lá #0 = \" + d.cay[0][0] + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcnd62b6ac1f1ec",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "③ Gateway · dựng cây Merkle",
+  "x": 420,
+  "y": 250,
+  "wires": [
+   [
+    "klcnabb7f58686d9"
+   ],
+   [
+    "klcn612a705f6a15"
+   ]
+  ],
+  "func": "// ③ Gateway · dựng cây Merkle\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Dựng cây Merkle/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return [msg, null];\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nif (d.cay) text = d.cay.length + \" tầng (\" + d.cay.map(t => t.length).join(\"→\") + \") · root \" + String(d.root || \"\").slice(0, 12) + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nconst msg2 = d.cay ? {bao_cao: {merkle_root: d.root, cac_tang: d.cay.map((t, i) =>\n    \"Tầng \" + i + (i === 0 ? \" (lá)\" : i === d.cay.length - 1 ? \" (root)\" : \"\") + \": \" + t.join(\" \"))}} : null;\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn612a705f6a15",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Cây Merkle (từng tầng)",
+  "x": 420,
+  "y": 310,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcnabb7f58686d9",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "④ Fabric · RegisterRoot",
+  "x": 750,
+  "y": 250,
+  "wires": [
+   [
+    "klcna18788bc3d0a"
+   ]
+  ],
+  "func": "// ④ Fabric · RegisterRoot\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Ghi Merkle Root lên Hyperledger Fabric/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = b.tt === \"ok\" ? \"đã commit · \" + (d.record_id || \"\") : \"giao dịch thất bại\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcna18788bc3d0a",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑤ Kho dữ liệu · lưu lô gốc",
+  "x": 1110,
+  "y": 250,
+  "wires": [
+   [
+    "klcn65095658b462"
+   ]
+  ],
+  "func": "// ⑤ Kho dữ liệu · lưu lô gốc\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Lưu dữ liệu gốc vào kho/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"data_store/\" + d.record_id + \".json\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn65095658b462",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑥ Chuỗi lưu vết · ghi sự kiện",
+  "x": 1480,
+  "y": 250,
+  "wires": [
+   [
+    "klcn0f02d7eb8258"
+   ]
+  ],
+  "func": "// ⑥ Chuỗi lưu vết · ghi sự kiện\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Ghi sự kiện/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nif (d.su_kien) text = d.su_kien.ma + \" · \" + d.su_kien.hanh_dong;\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn0f02d7eb8258",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑦ Fabric · neo 2 root lưu vết",
+  "x": 430,
+  "y": 400,
+  "wires": [
+   [
+    "klcn3f1db3ca723a"
+   ]
+  ],
+  "func": "// ⑦ Fabric · neo 2 root lưu vết\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Neo 2 root/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"root SMT + root cổ điển · 2 giao dịch song song\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn3f1db3ca723a",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Tổng hợp",
+  "x": 700,
+  "y": 400,
+  "wires": [
+   [
+    "klcnf70d904778d9"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst dongLuong = (d.luong || []).map((s, i) => (i + 1) + \". \" + s.tieu_de\n    + (s.chi_tiet ? \" — \" + s.chi_tiet : \"\") + (s.ms != null ? \" (\" + s.ms + \" ms)\" : \"\"));\nmsg.bao_cao = d.ok ? {ket_qua: \"Đã đăng ký lô dữ liệu lên blockchain\", lo_du_lieu: d.record_id, so_ban_ghi: d.so_ban_ghi,\n    merkle_root: d.root, su_kien_luu_vet: d.su_kien ? d.su_kien.ma : null, luong_hoat_dong: dongLuong}\n  : {ket_qua: \"THẤT BẠI\", loi: d.error, luong_hoat_dong: dongLuong};\nnode.status({fill: d.ok ? \"green\" : \"red\", shape: \"dot\", text: d.ok ? d.record_id : \"thất bại\"});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcnf70d904778d9",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kết quả thu thập",
+  "x": 1080,
+  "y": 400,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn3face4e881c5"
+ },
+ {
+  "id": "klcn3face4e881c5",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "A · Thu thập dữ liệu cảm biến → băm SHA-256 → dựng Merkle Tree → ghi Merkle Root lên Hyperledger Fabric",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#bfdbef",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn2860c53d3346",
+   "klcn71c6009760c4",
+   "klcn07f12d089ea3",
+   "klcn9a5b2598e1c7",
+   "klcnb5f24285e982",
+   "klcnfcef9a56dac3",
+   "klcna5f0deddf0c7",
+   "klcnd62b6ac1f1ec",
+   "klcn612a705f6a15",
+   "klcnabb7f58686d9",
+   "klcna18788bc3d0a",
+   "klcn65095658b462",
+   "klcn0f02d7eb8258",
+   "klcn3f1db3ca723a",
+   "klcnf70d904778d9"
+  ],
+  "x": 84,
+  "y": 50,
+  "w": 1830,
+  "h": 392
+ },
+ {
+  "id": "klcn5745ef3863d7",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Xem lô dữ liệu mới nhất",
+  "x": 264,
+  "y": 590,
+  "wires": [
+   [
+    "klcn81ff70dbe44c"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn81ff70dbe44c",
+  "type": "http request",
+  "z": "klcn7de6a22dff5e",
+  "name": "GET /api/du-lieu/xem",
+  "x": 604,
+  "y": 590,
+  "wires": [
+   [
+    "klcn343e4e1d28d0"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/du-lieu/xem",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn343e4e1d28d0",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 590,
+  "wires": [
+   [
+    "klcn31aaa87dbe43"
+   ],
+   [
+    "klcn8251cb9ac5fe"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn31aaa87dbe43",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kho dữ liệu · đọc từng bản ghi",
+  "x": 1344,
+  "y": 590,
+  "wires": [
+   [
+    "klcn650fe7d449a3"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nif (!d.ban_ghi) { node.status({fill: \"grey\", shape: \"ring\", text: \"chưa có dữ liệu\"}); return null; }\nnode.status({fill: \"green\", shape: \"dot\", text: d.record_id + \" · \" + d.so_ban_ghi + \" bản ghi\"});\nmsg.bao_cao = {lo_du_lieu: d.record_id, sua_lan_cuoi: d.mtime, ban_ghi: d.ban_ghi.map(r => {\n    const v = r.du_lieu;\n    return \"#\" + r.vi_tri + \" · \" + (v ? v.sensor_id + \" · lần \" + v.seq + \" · \" + v.temperature + \"°C · \" + v.humidity + \"% · \" + v.timestamp\n                                      : \"(nội dung lạ) \" + String(r.tho).slice(0, 60)) + \" · hash lá \" + r.hash_la.slice(0, 12) + \"…\";\n})};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn650fe7d449a3",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Dữ liệu trong kho",
+  "x": 1644,
+  "y": 590,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn8251cb9ac5fe",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi đọc kho",
+  "x": 944,
+  "y": 650,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn110dba841619"
+ },
+ {
+  "id": "klcn110dba841619",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "B · Xem dữ liệu đang có trong kho",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#fdf0c2",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn5745ef3863d7",
+   "klcn81ff70dbe44c",
+   "klcn343e4e1d28d0",
+   "klcn31aaa87dbe43",
+   "klcn650fe7d449a3",
+   "klcn8251cb9ac5fe"
+  ],
+  "x": 94,
+  "y": 540,
+  "w": 1710,
+  "h": 152
+ },
+ {
+  "id": "klcn5566ebf3fb76",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Sửa bản ghi (double-click: nhập vi_tri, gia_tri_moi)",
+  "x": 374,
+  "y": 800,
+  "wires": [
+   [
+    "klcn30fadcc3cc4a"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"vi_tri\": \"\", \"gia_tri_moi\": \"\"}",
+  "payloadType": "json",
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcn30fadcc3cc4a",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra tham số",
+  "x": 754,
+  "y": 800,
+  "wires": [
+   [
+    "klcnd3c94274f83b"
+   ]
+  ],
+  "func": "const p = msg.payload || {};\nconst vt = String(p.vi_tri ?? \"\").trim(), gt = String(p.gia_tri_moi ?? \"\").trim();\nif (!/^\\d+$/.test(vt) || gt === \"\") {\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"chưa nhập — double-click nút bên trái\"});\n    node.warn(\"Double-click nút \\\"Sửa bản ghi\\\", nhập vi_tri (số) và gia_tri_moi trong payload, bấm Done → Deploy rồi bấm lại nút.\");\n    return null;\n}\nmsg.payload = {vi_tri: parseInt(vt, 10), gia_tri_moi: gt};\nnode.status({fill: \"blue\", shape: \"dot\", text: \"sửa bản ghi #\" + vt + \" → \" + gt});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcnd3c94274f83b",
+  "type": "http request",
+  "z": "klcn7de6a22dff5e",
+  "name": "POST /api/du-lieu/sua",
+  "x": 1114,
+  "y": 800,
+  "wires": [
+   [
+    "klcneb3ede83ae61"
+   ]
+  ],
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/du-lieu/sua",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcneb3ede83ae61",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra phản hồi",
+  "x": 1454,
+  "y": 800,
+  "wires": [
+   [
+    "klcnfb03cc83d7c9"
+   ],
+   [
+    "klcnaa6fcfc7ff57"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcnfb03cc83d7c9",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Bên thứ ba · ghi đè tệp trong kho",
+  "x": 440,
+  "y": 950,
+  "wires": [
+   [
+    "klcn19dac6e998ef"
+   ]
+  ],
+  "func": "// Bên thứ ba · ghi đè tệp trong kho\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Bên thứ ba sửa thẳng tệp trong kho/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"#\" + d.vi_tri + \": \" + d.mo_ta;\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcn19dac6e998ef",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kho · đã khác lúc đăng ký",
+  "x": 780,
+  "y": 950,
+  "wires": [
+   [
+    "klcn7110ba6273d6"
+   ]
+  ],
+  "func": "// Kho · đã khác lúc đăng ký\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Dữ liệu trong kho đã khác/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"Gateway, blockchain không nhận được thông báo\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nmsg.bao_cao = {hanh_vi: \"Bên thứ ba sửa thẳng tệp dữ liệu\", lo_du_lieu: d.record_id, vi_tri: d.vi_tri, mo_ta: d.mo_ta, truoc: d.truoc, sau: d.sau, he_thong_duoc_bao_truoc: false};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcn7110ba6273d6",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Hành vi sửa dữ liệu",
+  "x": 1110,
+  "y": 950,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcnaa6fcfc7ff57",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi sửa dữ liệu",
+  "x": 1454,
+  "y": 860,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnff9512bd5535"
+ },
+ {
+  "id": "klcnff9512bd5535",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "C · Bên thứ ba sửa thẳng dữ liệu trong kho (hệ thống KHÔNG được báo trước)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#ffbfbf",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn5566ebf3fb76",
+   "klcn30fadcc3cc4a",
+   "klcnd3c94274f83b",
+   "klcneb3ede83ae61",
+   "klcnfb03cc83d7c9",
+   "klcn19dac6e998ef",
+   "klcn7110ba6273d6",
+   "klcnaa6fcfc7ff57"
+  ],
+  "x": 94,
+  "y": 750,
+  "w": 1590,
+  "h": 242
+ },
+ {
+  "id": "klcn40e901553f12",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Xác minh toàn vẹn",
+  "x": 244,
+  "y": 1100,
+  "wires": [
+   [
+    "klcncfd04889df07"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnc2e4369d25b1",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Bật giám sát tự động",
+  "x": 244,
+  "y": 1220,
+  "wires": [
+   [
+    "klcnd49faab2a979"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "true",
+  "payloadType": "bool",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnb9b37ef19f7c",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Tắt giám sát tự động",
+  "x": 244,
+  "y": 1270,
+  "wires": [
+   [
+    "klcnd49faab2a979"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "false",
+  "payloadType": "bool",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnd49faab2a979",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Chế độ giám sát",
+  "x": 624,
+  "y": 1245,
+  "wires": [
+   []
+  ],
+  "func": "flow.set(\"giam_sat\", msg.payload === true);\nnode.status(msg.payload === true ? {fill: \"green\", shape: \"dot\", text: \"ĐANG BẬT · xác minh mỗi 60 giây\"}\n                                 : {fill: \"grey\", shape: \"ring\", text: \"đang tắt\"});\nreturn null;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "node.status({fill: \"grey\", shape: \"ring\", text: \"đang tắt\"});",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnf858b6d9e460",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Nhịp giám sát 60 giây",
+  "x": 244,
+  "y": 1160,
+  "wires": [
+   [
+    "klcn694e8eb46c8e"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "60",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn694e8eb46c8e",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Giám sát đang bật?",
+  "x": 624,
+  "y": 1160,
+  "wires": [
+   [
+    "klcncfd04889df07"
+   ]
+  ],
+  "func": "if (!flow.get(\"giam_sat\")) { node.status({fill: \"grey\", shape: \"ring\", text: \"giám sát đang tắt\"}); return null; }\nnode.status({fill: \"blue\", shape: \"dot\", text: \"tự xác minh lúc \" + new Date().toLocaleTimeString(\"vi-VN\")});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcncfd04889df07",
+  "type": "http request",
+  "z": "klcn7de6a22dff5e",
+  "name": "GET /api/du-lieu/xac-minh",
+  "x": 624,
+  "y": 1100,
+  "wires": [
+   [
+    "klcnc20781326898"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/du-lieu/xac-minh",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnc20781326898",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 1100,
+  "wires": [
+   [
+    "klcn293f10b277ad"
+   ],
+   [
+    "klcn8b0805c757a7"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn8b0805c757a7",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi xác minh",
+  "x": 944,
+  "y": 1160,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn293f10b277ad",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "① Kho · đọc dữ liệu hiện tại",
+  "x": 1334,
+  "y": 1100,
+  "wires": [
+   [
+    "klcn56a0ab08da34"
+   ]
+  ],
+  "func": "// ① Kho · đọc dữ liệu hiện tại\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Đọc dữ liệu hiện tại trong kho/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = (d.so_la || \"?\") + \" bản ghi · \" + (d.record_id || \"\") + \" · không biết trước\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn56a0ab08da34",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "② Fabric · GetRoot (root đã đăng ký)",
+  "x": 1714,
+  "y": 1100,
+  "wires": [
+   [
+    "klcn8231349b1c87"
+   ]
+  ],
+  "func": "// ② Fabric · GetRoot (root đã đăng ký)\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Đọc Merkle Root/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nif (d.root_tren_chain) text = \"root \" + d.root_tren_chain.slice(0, 12) + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn8231349b1c87",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "③ Gateway · dựng lại cây từ dữ liệu hiện tại",
+  "x": 480,
+  "y": 1360,
+  "wires": [
+   [
+    "klcndb3cc5f96792"
+   ]
+  ],
+  "func": "// ③ Gateway · dựng lại cây từ dữ liệu hiện tại\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Băm lại và dựng lại cây/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"root tính lại \" + String(d.root_hien_tai).slice(0, 12) + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcndb3cc5f96792",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "④ So sánh 2 Merkle Root",
+  "x": 850,
+  "y": 1360,
+  "wires": [
+   [
+    "klcnc577fb92f6fb"
+   ],
+   [
+    "klcn9b5fd2fef215"
+   ]
+  ],
+  "func": "// ④ So sánh 2 Merkle Root\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^So sánh hai Merkle Root/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return [msg, null];\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = d.hop_le ? \"KHỚP → dữ liệu toàn vẹn\" : \"KHÁC → dữ liệu đã bị thay đổi\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nconst msg2 = {bao_cao: {ket_luan: d.hop_le ? \"TOÀN VẸN — Merkle Root tính lại khớp root trên blockchain\"\n    : \"BỊ THAY ĐỔI — Merkle Root tính lại khác root trên blockchain\", lo_du_lieu: d.record_id,\n    root_tren_blockchain: d.root_tren_chain, root_tinh_lai: d.root_hien_tai}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn9b5fd2fef215",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kết luận so sánh root",
+  "x": 850,
+  "y": 1420,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnc577fb92f6fb",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑤ Merkle Proof · truy vết vị trí",
+  "x": 1240,
+  "y": 1360,
+  "wires": [
+   [
+    "klcn665700713ae1"
+   ]
+  ],
+  "func": "// ⑤ Merkle Proof · truy vết vị trí\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Truy vết bằng Merkle Proof/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: d.hop_le ? \"không cần — root khớp\" : \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"bị sửa: \" + (d.vi_tri_sai || []).map(i => \"#\" + i).join(\", \") + \" · \" + Math.log2(d.so_la || 16) + \" bước/lá\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn665700713ae1",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑥ Biên bản: cái gì · ở đâu · khi nào",
+  "x": 1620,
+  "y": 1360,
+  "wires": [
+   [
+    "klcn03cf03b63106"
+   ],
+   [
+    "klcn08a7bfc462e4"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nif (d.hop_le !== false || !d.bien_ban) { node.status({fill: \"grey\", shape: \"ring\", text: \"không có thay đổi để lập biên bản\"}); return [msg, null]; }\nconst bb = d.bien_ban, kh = bb.khoang_thoi_gian || [];\nnode.status({fill: \"red\", shape: \"dot\", text: bb.chi_tiet.map(c => \"#\" + c.vi_tri).join(\", \") + \" · từ \" + String(kh[0]).slice(11, 19) + \" đến \" + String(kh[1]).slice(11, 19)});\nconst msg2 = {bao_cao: {\n    cai_gi: \"Lô \" + d.record_id + \" đã bị thay đổi: Merkle Root tính lại khác root trên blockchain\",\n    o_dau: bb.chi_tiet.map(c => ({vi_tri: \"#\" + c.vi_tri, noi_dung_hien_tai: c.noi_dung_hien_tai,\n                                  hash_la_luc_dang_ky: c.hash_la_dang_ky, hash_la_hien_tai: c.hash_la_hien_tai})),\n    khi_nao: \"Trong khoảng \" + kh[0] + \" → \" + kh[1] + \" (từ lần cuối được xác nhận toàn vẹn đến lúc phát hiện)\",\n    tep_bi_ghi_lan_cuoi: bb.mtime,\n    da_ghi_vao_chuoi_luu_vet: d.su_kien ? d.su_kien.ma : null,\n}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn08a7bfc462e4",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Biên bản phát hiện",
+  "x": 1620,
+  "y": 1420,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn03cf03b63106",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑦ Node-RED tự kiểm chứng proof (SHA-256)",
+  "x": 470,
+  "y": 1510,
+  "wires": [
+   [
+    "klcn830859eaace5"
+   ],
+   [
+    "klcnbdb9b3b64156"
+   ]
+  ],
+  "func": "// SHA-256\nfunction sha256Hex(bytes) {\n    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,\n        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,\n        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,\n        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,\n        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,\n        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,\n        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,\n        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n    const ror = (x, n) => (x >>> n) | (x << (32 - n));\n    const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;\n    const m = new Uint8Array(total);\n    m.set(bytes); m[len] = 0x80;\n    const dv = new DataView(m.buffer);\n    dv.setUint32(total - 8, Math.floor(len / 0x20000000));\n    dv.setUint32(total - 4, (len << 3) >>> 0);\n    const W = new Uint32Array(64);\n    for (let off = 0; off < total; off += 64) {\n        for (let t = 0; t < 16; t++) W[t] = dv.getUint32(off + t * 4);\n        for (let t = 16; t < 64; t++) {\n            const s0 = ror(W[t-15], 7) ^ ror(W[t-15], 18) ^ (W[t-15] >>> 3);\n            const s1 = ror(W[t-2], 17) ^ ror(W[t-2], 19) ^ (W[t-2] >>> 10);\n            W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;\n        }\n        let [a, b, c, d, e, f, g, h] = H;\n        for (let t = 0; t < 64; t++) {\n            const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) >>> 0;\n            const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;\n            h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n        }\n        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;\n        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;\n    }\n    return H.map(x => x.toString(16).padStart(8, \"0\")).join(\"\");\n}\n// ghép 2 hash con: SHA-256(trái + phải)\nfunction hashCap(trai, phai) {\n    const hex = trai + phai, b = new Uint8Array(hex.length / 2);\n    for (let i = 0; i < b.length; i++) b[i] = parseInt(hex.substr(i * 2, 2), 16);\n    return sha256Hex(b);\n}\n\n// Tự tính lại Merkle Proof từ hash lá, các hash anh em và root trên blockchain\nconst d = msg.payload || {};\nconst p = d.proof || (d.cac_buoc ? d : null);\nif (!p || !p.cac_buoc) {\n    node.status({fill: \"grey\", shape: \"ring\", text: d.hop_le ? \"không cần — root khớp\" : \"không có Merkle Proof\"});\n    return [msg, null];\n}\nfunction tinhLen(hashLa) {\n    let h = hashLa;\n    const vet = [];\n    for (const b of p.cac_buoc) {\n        const phai = b.anh_em_ben === \"phải\";\n        h = phai ? hashCap(h, b.hash_anh_em) : hashCap(b.hash_anh_em, h);\n        vet.push(\"Tầng \" + b.tang + \": SHA-256(\" + (phai ? \"đang xét ‖ anh em #\" + b.vi_tri_anh_em\n                 : \"anh em #\" + b.vi_tri_anh_em + \" ‖ đang xét\") + \") = \" + h.slice(0, 16) + \"…\");\n    }\n    return {root: h, vet: vet};\n}\nconst goc = tinhLen(p.hash_la_luc_dang_ky);\nconst nay = tinhLen(p.hash_la_hien_tai);\nconst proofThat = goc.root === p.root_tren_chain;\nconst nguyenVen = nay.root === p.root_tren_chain;\nlet ketLuan;\nif (!proofThat) ketLuan = \"Các hash anh em KHÔNG tái tạo được root trên blockchain — proof không đáng tin\";\nelse if (nguyenVen) ketLuan = \"Bản ghi #\" + p.vi_tri + \" toàn vẹn — hash lá hiện tại dẫn đúng tới root trên blockchain\";\nelse ketLuan = \"Bản ghi #\" + p.vi_tri + \" ĐÃ BỊ SỬA — hash lá lúc đăng ký dẫn tới đúng root trên blockchain, hash lá hiện tại thì không\";\nnode.status({fill: proofThat && nguyenVen ? \"green\" : \"red\", shape: \"dot\",\n             text: \"Node-RED tự băm \" + p.cac_buoc.length + \" bước: \" + (proofThat ? (nguyenVen ? \"#\" + p.vi_tri + \" toàn vẹn\" : \"#\" + p.vi_tri + \" đã bị sửa\") : \"proof sai\")});\nconst msg2 = {bao_cao: {\n    ket_luan: ketLuan,\n    ban_ghi: \"#\" + p.vi_tri,\n    so_phep_bam: p.cac_buoc.length + \" (log₂\" + p.so_la + \")\",\n    root_tren_blockchain: p.root_tren_chain,\n    tu_hash_la_luc_dang_ky: {root_tinh_duoc: goc.root, khop_blockchain: proofThat},\n    tu_hash_la_hien_tai: {root_tinh_duoc: nay.root, khop_blockchain: nguyenVen, cac_buoc: nay.vet},\n    doi_chieu_voi_gateway: p.root_tinh_duoc === nay.root ? \"Node-RED và Gateway tính ra cùng một root\" : \"KHÁC kết quả Gateway\",\n}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcnbdb9b3b64156",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm chứng độc lập",
+  "x": 470,
+  "y": 1570,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn830859eaace5",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑧ Chuỗi lưu vết · ghi sự kiện",
+  "x": 860,
+  "y": 1510,
+  "wires": [
+   [
+    "klcn7b4d6891c20f"
+   ]
+  ],
+  "func": "// ⑧ Chuỗi lưu vết · ghi sự kiện\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Ghi sự kiện/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nif (d.su_kien) text = d.su_kien.ma + \" · \" + d.su_kien.ket_qua;\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn7b4d6891c20f",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑨ Fabric · neo 2 root lưu vết",
+  "x": 1210,
+  "y": 1510,
+  "wires": [
+   [
+    "klcn629d2ce8f283"
+   ]
+  ],
+  "func": "// ⑨ Fabric · neo 2 root lưu vết\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Neo 2 root/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"root SMT + root cổ điển · 2 giao dịch song song\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn629d2ce8f283",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Tổng hợp",
+  "x": 1480,
+  "y": 1510,
+  "wires": [
+   [
+    "klcn56e020f5322f"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst dongLuong = (d.luong || []).map((s, i) => (i + 1) + \". \" + s.tieu_de\n    + (s.chi_tiet ? \" — \" + s.chi_tiet : \"\") + (s.ms != null ? \" (\" + s.ms + \" ms)\" : \"\"));\nmsg.bao_cao = {ket_qua: d.ok === false ? \"THẤT BẠI: \" + d.error : (d.hop_le ? \"TOÀN VẸN\" : \"BỊ THAY ĐỔI tại \" + (d.vi_tri_sai || []).map(i => \"#\" + i).join(\", \")),\n    lo_du_lieu: d.record_id, su_kien_luu_vet: d.su_kien ? d.su_kien.ma : null, luong_hoat_dong: dongLuong};\nnode.status({fill: d.hop_le ? \"green\" : \"red\", shape: \"dot\", text: d.ok === false ? \"thất bại\" : (d.hop_le ? \"toàn vẹn\" : \"bị thay đổi\")});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn56e020f5322f",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kết quả xác minh",
+  "x": 1860,
+  "y": 1510,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5f18db22f8c1"
+ },
+ {
+  "id": "klcn5f18db22f8c1",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "D · Xác minh toàn vẹn — hệ thống không biết trước dữ liệu có bị sửa hay không",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#c8e7a7",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn40e901553f12",
+   "klcnc2e4369d25b1",
+   "klcnb9b37ef19f7c",
+   "klcnd49faab2a979",
+   "klcnf858b6d9e460",
+   "klcn694e8eb46c8e",
+   "klcncfd04889df07",
+   "klcnc20781326898",
+   "klcn8b0805c757a7",
+   "klcn293f10b277ad",
+   "klcn56a0ab08da34",
+   "klcn8231349b1c87",
+   "klcndb3cc5f96792",
+   "klcn9b5fd2fef215",
+   "klcnc577fb92f6fb",
+   "klcn665700713ae1",
+   "klcn08a7bfc462e4",
+   "klcn03cf03b63106",
+   "klcnbdb9b3b64156",
+   "klcn830859eaace5",
+   "klcn7b4d6891c20f",
+   "klcn629d2ce8f283",
+   "klcn56e020f5322f"
+  ],
+  "x": 84,
+  "y": 1050,
+  "w": 1936,
+  "h": 562
+ },
+ {
+  "id": "klcn29f2a7d63c90",
+  "type": "inject",
+  "z": "klcn7de6a22dff5e",
+  "name": "Merkle Proof 1 bản ghi (double-click: nhập vi_tri)",
+  "x": 364,
+  "y": 1720,
+  "wires": [
+   [
+    "klcn9f91d28ae56a"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"vi_tri\": \"\"}",
+  "payloadType": "json",
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcn9f91d28ae56a",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra tham số · tạo URL",
+  "x": 764,
+  "y": 1720,
+  "wires": [
+   [
+    "klcn1b63c9fcaf3a"
+   ]
+  ],
+  "func": "const vt = String((msg.payload || {}).vi_tri ?? \"\").trim();\nif (!/^\\d+$/.test(vt)) {\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"chưa nhập — double-click nút bên trái\"});\n    node.warn(\"Double-click nút \\\"Merkle Proof 1 bản ghi\\\", nhập vi_tri (số) trong payload, Done → Deploy rồi bấm lại nút.\");\n    return null;\n}\nmsg.url = \"http://127.0.0.1:5000/api/du-lieu/proof?vi_tri=\" + vt;\nmsg.payload = {};\nnode.status({fill: \"blue\", shape: \"dot\", text: \"kiểm tra bản ghi #\" + vt});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcn1b63c9fcaf3a",
+  "type": "http request",
+  "z": "klcn7de6a22dff5e",
+  "name": "GET /api/du-lieu/proof",
+  "x": 1104,
+  "y": 1720,
+  "wires": [
+   [
+    "klcne596caa5457c"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcne596caa5457c",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm tra phản hồi",
+  "x": 1434,
+  "y": 1720,
+  "wires": [
+   [
+    "klcn93ea72362747"
+   ],
+   [
+    "klcna43830f91cf4"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcna43830f91cf4",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi Merkle Proof",
+  "x": 1434,
+  "y": 1780,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcn93ea72362747",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "① Kho · chỉ đọc 1 bản ghi",
+  "x": 410,
+  "y": 1870,
+  "wires": [
+   [
+    "klcnfaecbd19577a"
+   ]
+  ],
+  "func": "// ① Kho · chỉ đọc 1 bản ghi\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Chỉ đọc bản ghi/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"#\" + d.vi_tri + \" · bỏ qua \" + (d.so_la - 1) + \" bản ghi còn lại\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnfaecbd19577a",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "② Gateway · băm bản ghi (SHA-256)",
+  "x": 790,
+  "y": 1870,
+  "wires": [
+   [
+    "klcn68b1e644ff15"
+   ]
+  ],
+  "func": "// ② Gateway · băm bản ghi (SHA-256)\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Băm bản ghi bằng SHA-256/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"hash lá \" + String(d.hash_la_hien_tai).slice(0, 12) + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcn68b1e644ff15",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "③ Fabric · đọc root",
+  "x": 1110,
+  "y": 1870,
+  "wires": [
+   [
+    "klcn30c0886a6311"
+   ]
+  ],
+  "func": "// ③ Fabric · đọc root\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Đọc Merkle Root trên blockchain/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"root \" + String(d.root_tren_chain).slice(0, 12) + \"…\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcn30c0886a6311",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "④ Ghép log₂n hash anh em",
+  "x": 1480,
+  "y": 1870,
+  "wires": [
+   [
+    "klcnb53b086556b8"
+   ],
+   [
+    "klcnb5e6cf07caec"
+   ]
+  ],
+  "func": "// ④ Ghép log₂n hash anh em\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Ghép lần lượt/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return [msg, null];\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = (d.cac_buoc || []).length + \" bước = log₂\" + d.so_la + \" thay vì dựng lại \" + d.so_la + \" lá\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nconst msg2 = {bao_cao: {ban_ghi: \"#\" + d.vi_tri, hash_la: d.hash_la_hien_tai, cac_buoc: (d.cac_buoc || []).map(s =>\n    \"Tầng \" + s.tang + \": ghép với anh em #\" + s.vi_tri_anh_em + \" bên \" + s.anh_em_ben + \" (\" + s.hash_anh_em.slice(0, 12) + \"…) → \" + s.ket_qua.slice(0, 16) + \"…\"),\n    root_tinh_duoc: d.root_tinh_duoc, root_tren_blockchain: d.root_tren_chain}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnb5e6cf07caec",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Các bước Merkle Proof",
+  "x": 1480,
+  "y": 1930,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnb53b086556b8",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑤ So sánh với root trên blockchain",
+  "x": 440,
+  "y": 2020,
+  "wires": [
+   [
+    "klcnfe28b61d9c0f"
+   ]
+  ],
+  "func": "// ⑤ So sánh với root trên blockchain\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^So sánh với root/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = d.hop_le ? \"KHỚP → bản ghi #\" + d.vi_tri + \" toàn vẹn\" : \"KHÔNG KHỚP → bản ghi #\" + d.vi_tri + \" đã bị sửa\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnfe28b61d9c0f",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "⑥ Node-RED tự kiểm chứng proof (SHA-256)",
+  "x": 840,
+  "y": 2020,
+  "wires": [
+   [],
+   [
+    "klcnd677f0228cf9"
+   ]
+  ],
+  "func": "// SHA-256\nfunction sha256Hex(bytes) {\n    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,\n        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,\n        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,\n        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,\n        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,\n        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,\n        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,\n        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n    const ror = (x, n) => (x >>> n) | (x << (32 - n));\n    const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;\n    const m = new Uint8Array(total);\n    m.set(bytes); m[len] = 0x80;\n    const dv = new DataView(m.buffer);\n    dv.setUint32(total - 8, Math.floor(len / 0x20000000));\n    dv.setUint32(total - 4, (len << 3) >>> 0);\n    const W = new Uint32Array(64);\n    for (let off = 0; off < total; off += 64) {\n        for (let t = 0; t < 16; t++) W[t] = dv.getUint32(off + t * 4);\n        for (let t = 16; t < 64; t++) {\n            const s0 = ror(W[t-15], 7) ^ ror(W[t-15], 18) ^ (W[t-15] >>> 3);\n            const s1 = ror(W[t-2], 17) ^ ror(W[t-2], 19) ^ (W[t-2] >>> 10);\n            W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;\n        }\n        let [a, b, c, d, e, f, g, h] = H;\n        for (let t = 0; t < 64; t++) {\n            const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) >>> 0;\n            const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;\n            h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n        }\n        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;\n        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;\n    }\n    return H.map(x => x.toString(16).padStart(8, \"0\")).join(\"\");\n}\n// ghép 2 hash con: SHA-256(trái + phải)\nfunction hashCap(trai, phai) {\n    const hex = trai + phai, b = new Uint8Array(hex.length / 2);\n    for (let i = 0; i < b.length; i++) b[i] = parseInt(hex.substr(i * 2, 2), 16);\n    return sha256Hex(b);\n}\n\n// Tự tính lại Merkle Proof từ hash lá, các hash anh em và root trên blockchain\nconst d = msg.payload || {};\nconst p = d.proof || (d.cac_buoc ? d : null);\nif (!p || !p.cac_buoc) {\n    node.status({fill: \"grey\", shape: \"ring\", text: d.hop_le ? \"không cần — root khớp\" : \"không có Merkle Proof\"});\n    return [msg, null];\n}\nfunction tinhLen(hashLa) {\n    let h = hashLa;\n    const vet = [];\n    for (const b of p.cac_buoc) {\n        const phai = b.anh_em_ben === \"phải\";\n        h = phai ? hashCap(h, b.hash_anh_em) : hashCap(b.hash_anh_em, h);\n        vet.push(\"Tầng \" + b.tang + \": SHA-256(\" + (phai ? \"đang xét ‖ anh em #\" + b.vi_tri_anh_em\n                 : \"anh em #\" + b.vi_tri_anh_em + \" ‖ đang xét\") + \") = \" + h.slice(0, 16) + \"…\");\n    }\n    return {root: h, vet: vet};\n}\nconst goc = tinhLen(p.hash_la_luc_dang_ky);\nconst nay = tinhLen(p.hash_la_hien_tai);\nconst proofThat = goc.root === p.root_tren_chain;\nconst nguyenVen = nay.root === p.root_tren_chain;\nlet ketLuan;\nif (!proofThat) ketLuan = \"Các hash anh em KHÔNG tái tạo được root trên blockchain — proof không đáng tin\";\nelse if (nguyenVen) ketLuan = \"Bản ghi #\" + p.vi_tri + \" toàn vẹn — hash lá hiện tại dẫn đúng tới root trên blockchain\";\nelse ketLuan = \"Bản ghi #\" + p.vi_tri + \" ĐÃ BỊ SỬA — hash lá lúc đăng ký dẫn tới đúng root trên blockchain, hash lá hiện tại thì không\";\nnode.status({fill: proofThat && nguyenVen ? \"green\" : \"red\", shape: \"dot\",\n             text: \"Node-RED tự băm \" + p.cac_buoc.length + \" bước: \" + (proofThat ? (nguyenVen ? \"#\" + p.vi_tri + \" toàn vẹn\" : \"#\" + p.vi_tri + \" đã bị sửa\") : \"proof sai\")});\nconst msg2 = {bao_cao: {\n    ket_luan: ketLuan,\n    ban_ghi: \"#\" + p.vi_tri,\n    so_phep_bam: p.cac_buoc.length + \" (log₂\" + p.so_la + \")\",\n    root_tren_blockchain: p.root_tren_chain,\n    tu_hash_la_luc_dang_ky: {root_tinh_duoc: goc.root, khop_blockchain: proofThat},\n    tu_hash_la_hien_tai: {root_tinh_duoc: nay.root, khop_blockchain: nguyenVen, cac_buoc: nay.vet},\n    doi_chieu_voi_gateway: p.root_tinh_duoc === nay.root ? \"Node-RED và Gateway tính ra cùng một root\" : \"KHÁC kết quả Gateway\",\n}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnd677f0228cf9",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Kiểm chứng độc lập (1 bản ghi)",
+  "x": 840,
+  "y": 2080,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnd7b29e9dd8e1"
+ },
+ {
+  "id": "klcnd7b29e9dd8e1",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "E · Kiểm tra riêng 1 bản ghi bằng Merkle Proof (chỉ cần log₂n hash, không cần các bản ghi khác)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#d1d1f0",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn29f2a7d63c90",
+   "klcn9f91d28ae56a",
+   "klcn1b63c9fcaf3a",
+   "klcne596caa5457c",
+   "klcna43830f91cf4",
+   "klcn93ea72362747",
+   "klcnfaecbd19577a",
+   "klcn68b1e644ff15",
+   "klcn30c0886a6311",
+   "klcnb5e6cf07caec",
+   "klcnb53b086556b8",
+   "klcnfe28b61d9c0f",
+   "klcnd677f0228cf9"
+  ],
+  "x": 94,
+  "y": 1670,
+  "w": 1586,
+  "h": 452
+ },
+ {
+  "id": "klcn8b50dfa6ad6e",
+  "type": "catch",
+  "z": "klcn7de6a22dff5e",
+  "name": "Bắt lỗi kết nối",
+  "x": 210,
+  "y": 2230,
+  "wires": [
+   [
+    "klcnc7452479c18d"
+   ]
+  ],
+  "scope": null,
+  "uncaught": false,
+  "g": "klcn5d2221b1818b"
+ },
+ {
+  "id": "klcnc7452479c18d",
+  "type": "function",
+  "z": "klcn7de6a22dff5e",
+  "name": "Giải thích lỗi",
+  "x": 560,
+  "y": 2230,
+  "wires": [
+   [
+    "klcna625db061ac5"
+   ]
+  ],
+  "func": "// lỗi kết nối: hiện nguyên nhân thường gặp\nconst e = String((msg.error && msg.error.message) || msg.error || \"\");\nlet goiY = \"\";\nif (/ECONNREFUSED|connect/i.test(e)) goiY = \"Web chưa chạy: vào thư mục merkle_app, chạy python3 app.py\";\nelse if (/ETIMEDOUT|timeout|ESOCKETTIMEDOUT/i.test(e)) goiY = \"Quá thời gian chờ: kiểm tra mạng Fabric (docker ps)\";\nelse if (/ENOENT|not found|No such file/i.test(e)) goiY = \"Không tìm thấy tệp/lệnh: kiểm tra đường dẫn thư mục merkle_app\";\nnode.status({fill: \"red\", shape: \"ring\", text: (goiY || e).slice(0, 60)});\nmsg.bao_cao = {loi: e};\nif (msg.error && msg.error.source && msg.error.source.name) msg.bao_cao.tai_nut = msg.error.source.name;\nif (goiY) msg.bao_cao.goi_y = goiY;\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn5d2221b1818b"
+ },
+ {
+  "id": "klcna625db061ac5",
+  "type": "debug",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi hệ thống",
+  "x": 900,
+  "y": 2230,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn5d2221b1818b"
+ },
+ {
+  "id": "klcn5d2221b1818b",
+  "type": "group",
+  "z": "klcn7de6a22dff5e",
+  "name": "Lỗi kết nối (web chưa chạy, Fabric chưa bật…)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#e3e3e3",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn8b50dfa6ad6e",
+   "klcnc7452479c18d",
+   "klcna625db061ac5"
+  ],
+  "x": 100,
+  "y": 2180,
+  "w": 940,
+  "h": 92
+ },
+ {
+  "id": "klcn8cea49bc356f",
+  "type": "tab",
+  "label": "02 · Chuỗi lưu vết chứng cứ số (Sparse Merkle Tree)",
+  "disabled": false,
+  "info": "Mỗi thao tác ở tab 01 tự ghi 1 sự kiện vào chuỗi lưu vết; sau mỗi sự kiện, root Sparse Merkle Tree và\nroot Merkle Tree cổ điển được neo lên Hyperledger Fabric. Tab này xem, can thiệp và kiểm tra chuỗi đó."
+ },
+ {
+  "id": "klcn874efbb68bf1",
+  "type": "inject",
+  "z": "klcn8cea49bc356f",
+  "name": "Xem chuỗi lưu vết",
+  "x": 244,
+  "y": 100,
+  "wires": [
+   [
+    "klcn0023b8da6097"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn0023b8da6097",
+  "type": "http request",
+  "z": "klcn8cea49bc356f",
+  "name": "GET /api/luu-vet/xem",
+  "x": 604,
+  "y": 100,
+  "wires": [
+   [
+    "klcn0c852d9dd5e8"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/luu-vet/xem",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn0c852d9dd5e8",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 100,
+  "wires": [
+   [
+    "klcn0f450be712d8"
+   ],
+   [
+    "klcnc2b4a7406f23"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn0f450be712d8",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Chuỗi lưu vết · đọc từng sự kiện",
+  "x": 1354,
+  "y": 100,
+  "wires": [
+   [
+    "klcn2c8a7609deb6"
+   ],
+   [
+    "klcn640808b0ffaf"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst ds = d.su_kien || [];\nnode.status({fill: d.error ? \"yellow\" : \"green\", shape: \"dot\", text: ds.length + \" sự kiện trong tệp · \" + d.so_su_kien_da_neo + \" đã neo lên blockchain\"});\nmsg.bao_cao = {so_su_kien: ds.length, su_kien: ds.map(s =>\n    s.ma + \" · \" + String(s.thoi_diem).replace(\"T\", \" \").slice(0, 19) + \" · \" + s.hanh_dong + \" · \" + s.lo_du_lieu + \" · \" + s.ket_qua)};\nconst msg2 = {bao_cao: {root_sparse_merkle_tree: {ma_neo: d.anchor_id, root: d.root_da_neo},\n                        root_merkle_tree_co_dien: {ma_neo: d.anchor_id_cd, root: d.root_cd_da_neo},\n                        so_su_kien_da_neo: d.so_su_kien_da_neo}};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn2c8a7609deb6",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Chuỗi lưu vết",
+  "x": 1644,
+  "y": 100,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn640808b0ffaf",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "2 root đang neo trên blockchain",
+  "x": 1644,
+  "y": 160,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcnc2b4a7406f23",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Lỗi đọc chuỗi",
+  "x": 944,
+  "y": 160,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn8923a3e337ab"
+ },
+ {
+  "id": "klcn8923a3e337ab",
+  "type": "group",
+  "z": "klcn8cea49bc356f",
+  "name": "A · Xem chuỗi lưu vết và 2 root đang neo",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#fdf0c2",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn874efbb68bf1",
+   "klcn0023b8da6097",
+   "klcn0c852d9dd5e8",
+   "klcn0f450be712d8",
+   "klcn2c8a7609deb6",
+   "klcn640808b0ffaf",
+   "klcnc2b4a7406f23"
+  ],
+  "x": 94,
+  "y": 50,
+  "w": 1760,
+  "h": 152
+ },
+ {
+  "id": "klcndced9b139a69",
+  "type": "inject",
+  "z": "klcn8cea49bc356f",
+  "name": "Sửa sự kiện (double-click: nhập ma, noi_dung)",
+  "x": 354,
+  "y": 310,
+  "wires": [
+   [
+    "klcn20d2f30426dd"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"hanh_vi\": \"sua\", \"ma\": \"\", \"noi_dung\": \"\"}",
+  "payloadType": "json",
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcn0edf4b757f3e",
+  "type": "inject",
+  "z": "klcn8cea49bc356f",
+  "name": "Xóa sự kiện (double-click: nhập ma)",
+  "x": 354,
+  "y": 365,
+  "wires": [
+   [
+    "klcn20d2f30426dd"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"hanh_vi\": \"xoa\", \"ma\": \"\"}",
+  "payloadType": "json",
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnd764facd253f",
+  "type": "inject",
+  "z": "klcn8cea49bc356f",
+  "name": "Chèn sự kiện giả (double-click: nhập ma mới)",
+  "x": 354,
+  "y": 420,
+  "wires": [
+   [
+    "klcn20d2f30426dd"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"hanh_vi\": \"chen\", \"ma\": \"\", \"noi_dung\": \"\"}",
+  "payloadType": "json",
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcn20d2f30426dd",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Kiểm tra tham số",
+  "x": 714,
+  "y": 310,
+  "wires": [
+   [
+    "klcnc1b6bc247cae"
+   ]
+  ],
+  "func": "const p = msg.payload || {};\nconst ma = String(p.ma ?? \"\").trim();\nif (![\"sua\", \"xoa\", \"chen\"].includes(p.hanh_vi) || !/^[A-Za-z0-9._-]{1,40}$/.test(ma)) {\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"chưa nhập mã — double-click nút bên trái\"});\n    node.warn(\"Double-click nút can thiệp, nhập ma (mã sự kiện) và noi_dung nếu cần, Done → Deploy rồi bấm lại nút.\");\n    return null;\n}\nmsg.payload = {hanh_vi: p.hanh_vi, ma: ma, noi_dung: String(p.noi_dung ?? \"\").trim()};\nnode.status({fill: \"blue\", shape: \"dot\", text: {sua: \"sửa \", xoa: \"xóa \", chen: \"chèn \"}[p.hanh_vi] + ma});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnc1b6bc247cae",
+  "type": "http request",
+  "z": "klcn8cea49bc356f",
+  "name": "POST /api/luu-vet/sua",
+  "x": 1074,
+  "y": 310,
+  "wires": [
+   [
+    "klcnc88889ac9a94"
+   ]
+  ],
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/luu-vet/sua",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnc88889ac9a94",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Kiểm tra phản hồi",
+  "x": 1414,
+  "y": 310,
+  "wires": [
+   [
+    "klcne7b4f4ae5b0a"
+   ],
+   [
+    "klcn7f893bcd0d11"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcne7b4f4ae5b0a",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Bên thứ ba · ghi đè tệp chuỗi lưu vết",
+  "x": 460,
+  "y": 510,
+  "wires": [
+   [
+    "klcnd24fe794dcbc"
+   ]
+  ],
+  "func": "// Bên thứ ba · ghi đè tệp chuỗi lưu vết\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Bên thứ ba sửa thẳng tệp chuỗi/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = d.mo_ta;\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnd24fe794dcbc",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Chuỗi trong kho · đã khác lúc neo",
+  "x": 850,
+  "y": 510,
+  "wires": [
+   [
+    "klcnfee7eb52ad9b"
+   ]
+  ],
+  "func": "// Chuỗi trong kho · đã khác lúc neo\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Chuỗi lưu vết trong kho đã khác/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"Gateway, blockchain không nhận được thông báo\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nmsg.bao_cao = {hanh_vi: {sua: \"SỬA\", xoa: \"XÓA\", chen: \"CHÈN\"}[d.hanh_vi], ma: d.ma, mo_ta: d.mo_ta, truoc: d.truoc, noi_dung_moi: d.noi_dung, he_thong_duoc_bao_truoc: false};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnfee7eb52ad9b",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Hành vi can thiệp",
+  "x": 1160,
+  "y": 510,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcn7f893bcd0d11",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Lỗi can thiệp",
+  "x": 1414,
+  "y": 370,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnf7e046af1f74"
+ },
+ {
+  "id": "klcnf7e046af1f74",
+  "type": "group",
+  "z": "klcn8cea49bc356f",
+  "name": "B · Bên thứ ba sửa / xóa / chèn sự kiện để xóa dấu vết (hệ thống KHÔNG được báo trước)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#ffbfbf",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcndced9b139a69",
+   "klcn0edf4b757f3e",
+   "klcnd764facd253f",
+   "klcn20d2f30426dd",
+   "klcnc1b6bc247cae",
+   "klcnc88889ac9a94",
+   "klcne7b4f4ae5b0a",
+   "klcnd24fe794dcbc",
+   "klcnfee7eb52ad9b",
+   "klcn7f893bcd0d11"
+  ],
+  "x": 94,
+  "y": 260,
+  "w": 1550,
+  "h": 292
+ },
+ {
+  "id": "klcnb2799afe1cc3",
+  "type": "inject",
+  "z": "klcn8cea49bc356f",
+  "name": "Kiểm tra toàn vẹn chuỗi lưu vết",
+  "x": 294,
+  "y": 660,
+  "wires": [
+   [
+    "klcn93941aa4ce65"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn93941aa4ce65",
+  "type": "http request",
+  "z": "klcn8cea49bc356f",
+  "name": "GET /api/luu-vet/kiem-tra",
+  "x": 624,
+  "y": 660,
+  "wires": [
+   [
+    "klcn6e3ee57ed722"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/luu-vet/kiem-tra",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn6e3ee57ed722",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 660,
+  "wires": [
+   [
+    "klcnbab89db169e2"
+   ],
+   [
+    "klcndf3e288a4ffa"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcndf3e288a4ffa",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Lỗi kiểm tra chuỗi",
+  "x": 944,
+  "y": 720,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcnbab89db169e2",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "① Kho · đọc chuỗi hiện tại",
+  "x": 1324,
+  "y": 660,
+  "wires": [
+   [
+    "klcnfc06dddba956"
+   ]
+  ],
+  "func": "// ① Kho · đọc chuỗi hiện tại\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Đọc chuỗi lưu vết hiện tại/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = d.so_su_kien_hien_tai + \" sự kiện trong tệp · \" + d.so_su_kien_da_neo + \" đã neo\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcnfc06dddba956",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "② Fabric · đọc 2 root đã neo",
+  "x": 420,
+  "y": 830,
+  "wires": [
+   [
+    "klcn49813cff0b3c",
+    "klcne754bc37deac",
+    "klcn513a5df20b08"
+   ]
+  ],
+  "func": "// ② Fabric · đọc 2 root đã neo\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Đọc 2 root đã neo/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"SMT \" + String(d.root_tren_chain).slice(0, 10) + \"… · cổ điển \" + String((d.co_dien || {}).root_tren_chain).slice(0, 10) + \"…\" + (d.trang_thai_khop_chain === false ? \" · CẢNH BÁO trạng thái\" : \"\");\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn49813cff0b3c",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "③ SMT · dựng lại cây, so root",
+  "x": 780,
+  "y": 830,
+  "wires": [
+   [
+    "klcnad20fc400793"
+   ]
+  ],
+  "func": "// ③ SMT · dựng lại cây, so root\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Sparse Merkle Tree: dựng lại/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"khóa = mã sự kiện · độ sâu 256 · \" + (d.hop_le ? \"= root trên chain\" : \"≠ root trên chain\");\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcnad20fc400793",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "④ SMT · proof thành viên / không thành viên",
+  "x": 1180,
+  "y": 830,
+  "wires": [
+   [
+    "klcnf884539b6ff6"
+   ]
+  ],
+  "func": "// ④ SMT · proof thành viên / không thành viên\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Sparse Merkle Tree truy vết/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: d.hop_le ? \"không cần — root SMT khớp\" : \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = (d.sai_lech || []).map(x => x.ma + \" \" + x.loai).join(\", \");\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcnf884539b6ff6",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "⑤ Phân loại theo mã sự kiện",
+  "x": 1570,
+  "y": 830,
+  "wires": [
+   [
+    "klcn8a55be9f79e9"
+   ],
+   [
+    "klcn0562bd790aa9"
+   ],
+   [
+    "klcna4ab6f883f6a"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst ds = d.sai_lech || [];\nif (!ds.length) { node.status({fill: d.hop_le ? \"green\" : \"grey\", shape: \"dot\", text: d.hop_le ? \"không có sự kiện bị can thiệp\" : \"—\"}); return [null, null, null]; }\nconst nhom = loai => JSON.parse(JSON.stringify(ds.filter(x => x.loai === loai).map(x => ({ma: x.ma, bang_chung: x.bang_chung,\n    hash_da_neo: x.hash_da_neo, hash_hien_tai: x.hash_hien_tai}))));\nconst sua = nhom(\"SỬA\"), xoa = nhom(\"XÓA\"), chen = nhom(\"CHÈN\");\nnode.status({fill: \"red\", shape: \"dot\", text: sua.length + \" sửa · \" + xoa.length + \" xóa · \" + chen.length + \" chèn\"});\nreturn [sua.length ? {bao_cao: sua} : null, xoa.length ? {bao_cao: xoa} : null, chen.length ? {bao_cao: chen} : null];",
+  "outputs": 3,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn8a55be9f79e9",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "SMT · sự kiện bị SỬA",
+  "x": 1914,
+  "y": 790,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn0562bd790aa9",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "SMT · sự kiện bị XÓA",
+  "x": 1914,
+  "y": 830,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcna4ab6f883f6a",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "SMT · sự kiện bị CHÈN",
+  "x": 1914,
+  "y": 870,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcne754bc37deac",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "③ Cây cổ điển · dựng lại cây, so root",
+  "x": 810,
+  "y": 960,
+  "wires": [
+   [
+    "klcn4e9e05408fff"
+   ]
+  ],
+  "func": "// ③ Cây cổ điển · dựng lại cây, so root\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Merkle Tree cổ điển: dựng lại/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = \"lá theo thứ tự ghi · \" + ((d.co_dien || {}).hop_le ? \"= root trên chain\" : \"≠ root trên chain\");\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn4e9e05408fff",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "④ Cây cổ điển · truy vết theo vị trí",
+  "x": 1210,
+  "y": 960,
+  "wires": [
+   [],
+   [
+    "klcn76bced4bb0f0"
+   ]
+  ],
+  "func": "// ④ Cây cổ điển · truy vết theo vị trí\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Merkle Tree cổ điển truy vết/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: (d.co_dien || {}).hop_le ? \"không cần — root cổ điển khớp\" : \"không chạy ở lần này\"});\n    return [msg, null];\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\nconst cd = d.co_dien || {};\ntext = \"lệch \" + (cd.vi_tri_sai || []).length + \" vị trí · \" + (cd.chi_tiet || []).filter(c => c.bao_nham).length + \" báo nhầm\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\nconst msg2 = {bao_cao: (cd.chi_tiet || []).map(c => \"Vị trí #\" + c.vi_tri + (c.ma_tai_vi_tri ? \" (đang là \" + c.ma_tai_vi_tri + \")\" : \" (vị trí đã mất)\")\n    + (c.bao_nham ? \" — BÁO NHẦM: sự kiện này không bị can thiệp, chỉ bị dịch chỗ\" : \"\"))};\nreturn [msg, msg2];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn76bced4bb0f0",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Cổ điển · vị trí bị báo lệch",
+  "x": 1570,
+  "y": 960,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn513a5df20b08",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "⑥ Đối chiếu 2 cây · kết luận",
+  "x": 770,
+  "y": 1070,
+  "wires": [
+   [
+    "klcn446d83b97084"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nif (!d.co_dien) { node.status({fill: \"grey\", shape: \"ring\", text: \"không có dữ liệu\"}); return null; }\nconst cd = d.co_dien, ds = d.sai_lech || [], dem = d.dem || {};\nconst baoNham = (cd.chi_tiet || []).filter(c => c.bao_nham).length;\nlet ketLuan;\nif (d.hop_le && cd.hop_le) ketLuan = \"Chuỗi lưu vết nguyên vẹn — khớp cả root Sparse Merkle Tree và root Merkle Tree cổ điển trên blockchain\";\nelse ketLuan = \"Sparse Merkle Tree chỉ đúng \" + ds.length + \" sự kiện bị can thiệp và phân loại được (\" + (dem[\"SỬA\"] || 0) + \" sửa, \"\n    + (dem[\"XÓA\"] || 0) + \" xóa, \" + (dem[\"CHÈN\"] || 0) + \" chèn); Merkle Tree cổ điển báo lệch \" + (cd.vi_tri_sai || []).length\n    + \" vị trí, trong đó \" + baoNham + \" báo nhầm, và không phân biệt được sửa / xóa / chèn\";\nnode.status({fill: d.hop_le && cd.hop_le ? \"green\" : \"red\", shape: \"dot\",\n             text: d.hop_le && cd.hop_le ? \"nguyên vẹn\" : \"SMT: \" + ds.length + \" sự kiện · cổ điển: \" + (cd.vi_tri_sai || []).length + \" vị trí (\" + baoNham + \" báo nhầm)\"});\nmsg.bao_cao = {ket_luan: ketLuan,\n    sparse_merkle_tree: {root_khop_blockchain: d.hop_le, phat_hien: ds.map(x => x.ma + \" · \" + x.loai)},\n    merkle_tree_co_dien: {root_khop_blockchain: cd.hop_le, vi_tri_lech: (cd.vi_tri_sai || []).map(i => \"#\" + i), so_bao_nham: baoNham}};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcn446d83b97084",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Kết luận đối chiếu 2 cây",
+  "x": 1110,
+  "y": 1070,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcndda5311af1bf"
+ },
+ {
+  "id": "klcndda5311af1bf",
+  "type": "group",
+  "z": "klcn8cea49bc356f",
+  "name": "C · Kiểm tra toàn vẹn chuỗi lưu vết: Sparse Merkle Tree (theo mã sự kiện) đối chứng Merkle Tree cổ điển (theo vị trí)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#c8e7a7",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcnb2799afe1cc3",
+   "klcn93941aa4ce65",
+   "klcn6e3ee57ed722",
+   "klcndf3e288a4ffa",
+   "klcnbab89db169e2",
+   "klcnfc06dddba956",
+   "klcn49813cff0b3c",
+   "klcnad20fc400793",
+   "klcnf884539b6ff6",
+   "klcn8a55be9f79e9",
+   "klcn0562bd790aa9",
+   "klcna4ab6f883f6a",
+   "klcne754bc37deac",
+   "klcn4e9e05408fff",
+   "klcn76bced4bb0f0",
+   "klcn513a5df20b08",
+   "klcn446d83b97084"
+  ],
+  "x": 94,
+  "y": 610,
+  "w": 1990,
+  "h": 502
+ },
+ {
+  "id": "klcnb19d4c518c62",
+  "type": "catch",
+  "z": "klcn8cea49bc356f",
+  "name": "Bắt lỗi kết nối",
+  "x": 210,
+  "y": 1220,
+  "wires": [
+   [
+    "klcn231da164bbce"
+   ]
+  ],
+  "scope": null,
+  "uncaught": false,
+  "g": "klcn016e25b1f089"
+ },
+ {
+  "id": "klcn231da164bbce",
+  "type": "function",
+  "z": "klcn8cea49bc356f",
+  "name": "Giải thích lỗi",
+  "x": 560,
+  "y": 1220,
+  "wires": [
+   [
+    "klcna17c05ea7477"
+   ]
+  ],
+  "func": "// lỗi kết nối: hiện nguyên nhân thường gặp\nconst e = String((msg.error && msg.error.message) || msg.error || \"\");\nlet goiY = \"\";\nif (/ECONNREFUSED|connect/i.test(e)) goiY = \"Web chưa chạy: vào thư mục merkle_app, chạy python3 app.py\";\nelse if (/ETIMEDOUT|timeout|ESOCKETTIMEDOUT/i.test(e)) goiY = \"Quá thời gian chờ: kiểm tra mạng Fabric (docker ps)\";\nelse if (/ENOENT|not found|No such file/i.test(e)) goiY = \"Không tìm thấy tệp/lệnh: kiểm tra đường dẫn thư mục merkle_app\";\nnode.status({fill: \"red\", shape: \"ring\", text: (goiY || e).slice(0, 60)});\nmsg.bao_cao = {loi: e};\nif (msg.error && msg.error.source && msg.error.source.name) msg.bao_cao.tai_nut = msg.error.source.name;\nif (goiY) msg.bao_cao.goi_y = goiY;\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn016e25b1f089"
+ },
+ {
+  "id": "klcna17c05ea7477",
+  "type": "debug",
+  "z": "klcn8cea49bc356f",
+  "name": "Lỗi hệ thống",
+  "x": 900,
+  "y": 1220,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn016e25b1f089"
+ },
+ {
+  "id": "klcn016e25b1f089",
+  "type": "group",
+  "z": "klcn8cea49bc356f",
+  "name": "Lỗi kết nối (web chưa chạy, Fabric chưa bật…)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#e3e3e3",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcnb19d4c518c62",
+   "klcn231da164bbce",
+   "klcna17c05ea7477"
+  ],
+  "x": 100,
+  "y": 1170,
+  "w": 940,
+  "h": 92
+ },
+ {
+  "id": "klcn691e748be88d",
+  "type": "tab",
+  "label": "03 · Hyperledger Fabric (sổ cái)",
+  "disabled": false,
+  "info": "Đọc dữ liệu đang thực sự nằm trên sổ cái: qua Gateway (web) và trực tiếp bằng lệnh peer (không qua web)."
+ },
+ {
+  "id": "klcn343e84642be6",
+  "type": "inject",
+  "z": "klcn691e748be88d",
+  "name": "Kiểm tra kết nối (tự động 60 giây/lần)",
+  "x": 324,
+  "y": 100,
+  "wires": [
+   [
+    "klcna4f25eda414a"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "60",
+  "crontab": "",
+  "once": true,
+  "onceDelay": 2,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcncdb7c96cc136"
+ },
+ {
+  "id": "klcna4f25eda414a",
+  "type": "http request",
+  "z": "klcn691e748be88d",
+  "name": "GET /api/trang-thai",
+  "x": 664,
+  "y": 100,
+  "wires": [
+   [
+    "klcnc728bbef8b57"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/trang-thai",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcncdb7c96cc136"
+ },
+ {
+  "id": "klcnc728bbef8b57",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "Hyperledger Fabric",
+  "x": 1004,
+  "y": 100,
+  "wires": [
+   [
+    "klcn172235adc368"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst ok = msg.statusCode === 200 && d.ket_noi === true;\nnode.status(ok ? {fill: \"green\", shape: \"dot\", text: \"đã kết nối · \" + d.so_ban_ghi + \" bản ghi trên sổ cái · \" + Math.round(d.ms) + \" ms\"}\n               : {fill: \"red\", shape: \"ring\", text: \"CHƯA KẾT NỐI — bật mạng Fabric (network.sh up)\"});\nconst truoc = context.get(\"ok\");\ncontext.set(\"ok\", ok);\nif (truoc === ok) return null;   // chỉ báo khi trạng thái thay đổi\nmsg.bao_cao = ok ? \"Hyperledger Fabric đã kết nối (\" + d.so_ban_ghi + \" bản ghi trên sổ cái)\"\n                 : \"Hyperledger Fabric CHƯA kết nối: \" + String(d.error || \"\").slice(0, 300);\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcncdb7c96cc136"
+ },
+ {
+  "id": "klcn172235adc368",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Trạng thái Fabric thay đổi",
+  "x": 1384,
+  "y": 100,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcncdb7c96cc136"
+ },
+ {
+  "id": "klcncdb7c96cc136",
+  "type": "group",
+  "z": "klcn691e748be88d",
+  "name": "A · Trạng thái kết nối Hyperledger Fabric",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#e3f3d3",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn343e84642be6",
+   "klcna4f25eda414a",
+   "klcnc728bbef8b57",
+   "klcn172235adc368"
+  ],
+  "x": 94,
+  "y": 50,
+  "w": 1480,
+  "h": 92
+ },
+ {
+  "id": "klcnb3ecb74d99e7",
+  "type": "inject",
+  "z": "klcn691e748be88d",
+  "name": "Đọc toàn bộ sổ cái",
+  "x": 244,
+  "y": 290,
+  "wires": [
+   [
+    "klcnc7e2816c90d0"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcnc7e2816c90d0",
+  "type": "http request",
+  "z": "klcn691e748be88d",
+  "name": "GET /api/blockchain",
+  "x": 604,
+  "y": 290,
+  "wires": [
+   [
+    "klcna72a16135d6f"
+   ]
+  ],
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5000/api/blockchain",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcna72a16135d6f",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "Kiểm tra phản hồi",
+  "x": 944,
+  "y": 290,
+  "wires": [
+   [
+    "klcn29d410c8290c"
+   ],
+   [
+    "klcna75a612b2aad"
+   ]
+  ],
+  "func": "// kiểm tra phản hồi của Gateway\nconst d = msg.payload;\nconst gio = new Date().toLocaleTimeString(\"vi-VN\");\nif (msg.statusCode !== 200 || typeof d !== \"object\" || d === null || d.ok === false || d.found === false) {\n    const loi = (d && d.error) || (\"HTTP \" + msg.statusCode);\n    node.status({fill: \"red\", shape: \"ring\", text: String(loi).slice(0, 60)});\n    msg.bao_cao = {loi: loi, luc: gio};\n    if (d && d.log) msg.bao_cao.nhat_ky = d.log;\n    return [(d && d.luong) ? msg : null, msg];\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"HTTP 200 · \" + gio});\nreturn [msg, null];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcna75a612b2aad",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Lỗi đọc sổ cái",
+  "x": 944,
+  "y": 350,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcn29d410c8290c",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "① Peer · GetAllRoots",
+  "x": 1304,
+  "y": 290,
+  "wires": [
+   [
+    "klcn12e3fdf846ef"
+   ]
+  ],
+  "func": "// ① Peer · GetAllRoots\nconst d = msg.payload || {};\nconst b = (d.luong || []).find(s => /^Truy vấn GetAllRoots/.test(s.tieu_de));\nconst thoiGian = v => v == null ? \"\" : \" · \" + (v >= 100 ? Math.round(v) : v) + \" ms\";\nif (!b) {\n    node.status({fill: \"grey\", shape: \"ring\", text: \"không chạy ở lần này\"});\n    return msg;\n}\nconst mau = {ok: \"green\", warn: \"yellow\", bad: \"red\"}[b.tt] || \"blue\";\nlet text = b.chi_tiet || b.tieu_de;\ntext = d.so_luong_ban_ghi + \" bản ghi trên sổ cái\";\nconst s = String(text);\nnode.status({fill: mau, shape: \"dot\", text: (s.length > 40 ? s.slice(0, 39) + \"…\" : s) + thoiGian(b.ms)});\n\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcn12e3fdf846ef",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "② Phân loại bản ghi trên sổ cái",
+  "x": 1694,
+  "y": 290,
+  "wires": [
+   [
+    "klcn4b4f32785c20"
+   ],
+   [
+    "klcn335022855ab5"
+   ],
+   [
+    "klcn8b3387ad9175"
+   ]
+  ],
+  "func": "const d = msg.payload || {};\nconst ds = (d.danh_sach || []).slice().sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));\nflow.set(\"so_cai_qua_gateway\", ds.map(r => r.id + \"|\" + r.root));\nconst dong = r => r.id + \" · root \" + String(r.root).slice(0, 16) + \"… · \" + String(r.timestamp).replace(\"T\", \" \").slice(0, 19) + \" · \" + r.recordCount;\nconst lo = ds.filter(r => String(r.id).startsWith(\"iot-\"));\nconst smt = ds.filter(r => String(r.id).startsWith(\"luu-vet-smt-\"));\nconst cd = ds.filter(r => String(r.id).startsWith(\"luu-vet-cd-\"));\nnode.status({fill: \"green\", shape: \"dot\", text: lo.length + \" lô dữ liệu · \" + smt.length + \" root SMT · \" + cd.length + \" root cổ điển\"});\nreturn [{bao_cao: lo.map(dong)}, {bao_cao: smt.map(dong)}, {bao_cao: cd.map(dong)}];",
+  "outputs": 3,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcn4b4f32785c20",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Merkle Root các lô dữ liệu IoT",
+  "x": 2068,
+  "y": 250,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcn335022855ab5",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Root SMT chuỗi lưu vết",
+  "x": 2038,
+  "y": 290,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcn8b3387ad9175",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Root cổ điển chuỗi lưu vết",
+  "x": 2048,
+  "y": 330,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcnbe9e3d75d6b7"
+ },
+ {
+  "id": "klcnbe9e3d75d6b7",
+  "type": "group",
+  "z": "klcn691e748be88d",
+  "name": "B · Đọc toàn bộ sổ cái qua Gateway (GetAllRoots)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#bfdbef",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcnb3ecb74d99e7",
+   "klcnc7e2816c90d0",
+   "klcna72a16135d6f",
+   "klcna75a612b2aad",
+   "klcn29d410c8290c",
+   "klcn12e3fdf846ef",
+   "klcn4b4f32785c20",
+   "klcn335022855ab5",
+   "klcn8b3387ad9175"
+  ],
+  "x": 94,
+  "y": 200,
+  "w": 2184,
+  "h": 192
+ },
+ {
+  "id": "klcn0da7b2ee88f1",
+  "type": "inject",
+  "z": "klcn691e748be88d",
+  "name": "GetAllRoots trực tiếp từ peer",
+  "x": 294,
+  "y": 500,
+  "wires": [
+   [
+    "klcnb909f0723067"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcn36d87f86424e",
+  "type": "inject",
+  "z": "klcn691e748be88d",
+  "name": "GetRoot theo mã (double-click: nhập ma)",
+  "x": 324,
+  "y": 580,
+  "wires": [
+   [
+    "klcn78967e02bf78"
+   ]
+  ],
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"ma\": \"\"}",
+  "payloadType": "json",
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcn78967e02bf78",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "Kiểm tra mã",
+  "x": 634,
+  "y": 580,
+  "wires": [
+   [
+    "klcnadf43c641ace"
+   ]
+  ],
+  "func": "const ma = String((msg.payload || {}).ma ?? \"\").trim();\nif (!/^[A-Za-z0-9._-]{1,80}$/.test(ma)) {\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"chưa nhập mã — double-click nút bên trái\"});\n    node.warn(\"Double-click nút \\\"GetRoot theo mã\\\", nhập ma (mã lấy ở nhóm B của tab này), Done → Deploy rồi bấm lại nút.\");\n    return null;\n}\nmsg.payload = ma;\nnode.status({fill: \"blue\", shape: \"dot\", text: \"GetRoot \" + ma});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcnb909f0723067",
+  "type": "exec",
+  "z": "klcn691e748be88d",
+  "name": "peer chaincode query GetAllRoots",
+  "x": 1044,
+  "y": 500,
+  "wires": [
+   [
+    "klcn6b6ab88a1263"
+   ],
+   [
+    "klcn0c1e6ea11f48"
+   ],
+   []
+  ],
+  "command": "bash \"$HOME/Documents/khoa_luan_cu_nhan/merkle_app/doc_so_cai.sh\"",
+  "addpay": "",
+  "append": "",
+  "useSpawn": "false",
+  "timer": "30",
+  "winHide": false,
+  "oldrc": false,
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcnadf43c641ace",
+  "type": "exec",
+  "z": "klcn691e748be88d",
+  "name": "peer chaincode query GetRoot",
+  "x": 1044,
+  "y": 580,
+  "wires": [
+   [
+    "klcn6b6ab88a1263"
+   ],
+   [
+    "klcn0c1e6ea11f48"
+   ],
+   []
+  ],
+  "command": "bash \"$HOME/Documents/khoa_luan_cu_nhan/merkle_app/doc_so_cai.sh\"",
+  "addpay": "payload",
+  "append": "",
+  "useSpawn": "false",
+  "timer": "30",
+  "winHide": false,
+  "oldrc": false,
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcn6b6ab88a1263",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "Đọc kết quả peer · đối chiếu Gateway",
+  "x": 1424,
+  "y": 540,
+  "wires": [
+   [
+    "klcndca4de26d0fa"
+   ]
+  ],
+  "func": "if (msg.rc && msg.rc.code !== 0) {\n    node.status({fill: \"red\", shape: \"ring\", text: \"peer lỗi (mã \" + msg.rc.code + \") — xem nút \\\"peer báo lỗi\\\"\"});\n    return null;\n}\nlet d;\ntry { d = JSON.parse(String(msg.payload).trim() || \"[]\"); }\ncatch (e) { node.status({fill: \"red\", shape: \"ring\", text: \"không đọc được kết quả peer\"}); msg.bao_cao = {loi: String(msg.payload).slice(0, 500)}; return msg; }\nif (Array.isArray(d)) {\n    const qua = flow.get(\"so_cai_qua_gateway\");\n    const nay = d.map(r => r.id + \"|\" + r.root);\n    let doiChieu = \"chưa đọc qua Gateway (tab 03 · B) để đối chiếu\";\n    if (qua) {\n        const khop = nay.filter(x => qua.includes(x)).length;\n        doiChieu = khop === nay.length && khop === qua.length ? \"Khớp hoàn toàn với kết quả đọc qua Gateway (\" + khop + \"/\" + nay.length + \")\"\n                                                              : \"Khớp \" + khop + \"/\" + nay.length + \" (sổ cái có thể vừa thêm bản ghi mới)\";\n    }\n    node.status({fill: \"green\", shape: \"dot\", text: \"đọc trực tiếp: \" + d.length + \" bản ghi · \" + doiChieu.slice(0, 30)});\n    msg.bao_cao = {nguon: \"peer chaincode query (không qua web)\", so_ban_ghi: d.length, doi_chieu: doiChieu,\n                   ban_ghi: d.map(r => r.id + \" · root \" + String(r.root).slice(0, 16) + \"…\")};\n} else {\n    node.status({fill: \"green\", shape: \"dot\", text: d.id + \" · root \" + String(d.root).slice(0, 12) + \"…\"});\n    msg.bao_cao = {nguon: \"peer chaincode query (không qua web)\", ...d};\n}\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcndca4de26d0fa",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Sổ cái (đọc trực tiếp)",
+  "x": 1764,
+  "y": 540,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcn0c1e6ea11f48",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "peer báo lỗi",
+  "x": 1424,
+  "y": 620,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn870c1a68f834"
+ },
+ {
+  "id": "klcn870c1a68f834",
+  "type": "group",
+  "z": "klcn691e748be88d",
+  "name": "C · Đọc TRỰC TIẾP sổ cái bằng lệnh peer (không qua web) — đối chiếu độc lập",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#d1d1f0",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcn0da7b2ee88f1",
+   "klcn36d87f86424e",
+   "klcn78967e02bf78",
+   "klcnb909f0723067",
+   "klcnadf43c641ace",
+   "klcn6b6ab88a1263",
+   "klcndca4de26d0fa",
+   "klcn0c1e6ea11f48"
+  ],
+  "x": 94,
+  "y": 450,
+  "w": 1850,
+  "h": 212
+ },
+ {
+  "id": "klcne0e81e22fce7",
+  "type": "catch",
+  "z": "klcn691e748be88d",
+  "name": "Bắt lỗi kết nối",
+  "x": 210,
+  "y": 780,
+  "wires": [
+   [
+    "klcn12b80aaba3f0"
+   ]
+  ],
+  "scope": null,
+  "uncaught": false,
+  "g": "klcn2d3237f4b7d6"
+ },
+ {
+  "id": "klcn12b80aaba3f0",
+  "type": "function",
+  "z": "klcn691e748be88d",
+  "name": "Giải thích lỗi",
+  "x": 560,
+  "y": 780,
+  "wires": [
+   [
+    "klcn31dc92305317"
+   ]
+  ],
+  "func": "// lỗi kết nối: hiện nguyên nhân thường gặp\nconst e = String((msg.error && msg.error.message) || msg.error || \"\");\nlet goiY = \"\";\nif (/ECONNREFUSED|connect/i.test(e)) goiY = \"Web chưa chạy: vào thư mục merkle_app, chạy python3 app.py\";\nelse if (/ETIMEDOUT|timeout|ESOCKETTIMEDOUT/i.test(e)) goiY = \"Quá thời gian chờ: kiểm tra mạng Fabric (docker ps)\";\nelse if (/ENOENT|not found|No such file/i.test(e)) goiY = \"Không tìm thấy tệp/lệnh: kiểm tra đường dẫn thư mục merkle_app\";\nnode.status({fill: \"red\", shape: \"ring\", text: (goiY || e).slice(0, 60)});\nmsg.bao_cao = {loi: e};\nif (msg.error && msg.error.source && msg.error.source.name) msg.bao_cao.tai_nut = msg.error.source.name;\nif (goiY) msg.bao_cao.goi_y = goiY;\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "g": "klcn2d3237f4b7d6"
+ },
+ {
+  "id": "klcn31dc92305317",
+  "type": "debug",
+  "z": "klcn691e748be88d",
+  "name": "Lỗi hệ thống",
+  "x": 900,
+  "y": 780,
+  "wires": [],
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "bao_cao",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "g": "klcn2d3237f4b7d6"
+ },
+ {
+  "id": "klcn2d3237f4b7d6",
+  "type": "group",
+  "z": "klcn691e748be88d",
+  "name": "Lỗi kết nối (web chưa chạy, Fabric chưa bật…)",
+  "style": {
+   "label": true,
+   "stroke": "#999999",
+   "fill": "#e3e3e3",
+   "fill-opacity": "0.35",
+   "label-position": "nw",
+   "color": "#000000"
+  },
+  "nodes": [
+   "klcne0e81e22fce7",
+   "klcn12b80aaba3f0",
+   "klcn31dc92305317"
+  ],
+  "x": 100,
+  "y": 730,
+  "w": 940,
+  "h": 92
+ }
+]

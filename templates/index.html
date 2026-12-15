@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merkle Tree — Toàn vẹn dữ liệu</title>
+<style>
+:root{
+  --bg:#0e1318; --panel:#151c24; --panel-2:#1b242e; --panel-3:#222d39; --line:#29343f; --line-2:#3a4757;
+  --text:#e6edf3; --muted:#8e9bab; --faint:#677384;
+  --accent:#3fb6a8; --accent-dim:#2a7d74; --accent-bg:#0f2622;
+  --danger:#ef5a5f; --danger-bg:#2c1518; --warn:#e2a03f; --warn-bg:#2a2112; --ok:#4cc38a; --ok-bg:#10261c;
+  --mono:ui-monospace,"JetBrains Mono","Fira Code",Menlo,Consolas,monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.55;padding-bottom:70px;font-size:14px}
+code,.mono{font-family:var(--mono)}
+
+/* Header */
+header.hero{padding:26px 0 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#121a22 0%,var(--bg) 100%)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+h1{font-size:22px;font-weight:680;letter-spacing:-.3px;line-height:1.35;max-width:900px;text-wrap:balance;flex:1 1 640px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;border:1px solid var(--line-2);background:var(--panel-2);font-size:12.5px;cursor:pointer;white-space:nowrap}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.pill.ok{border-color:var(--accent-dim)} .pill.ok .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.bad{border-color:#5a2a2c} .pill.bad .dot{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+
+/* Tabs */
+nav.tabs{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap}
+nav.tabs button{font:inherit;font-size:13.5px;font-weight:560;padding:10px 16px;border-radius:9px 9px 0 0;border:1px solid var(--line);border-bottom:none;background:var(--panel);color:var(--muted);cursor:pointer}
+nav.tabs button b{color:var(--faint);margin-right:6px}
+nav.tabs button.active{background:var(--panel-2);color:var(--text);border-color:var(--line-2)}
+nav.tabs button.active b{color:var(--accent)}
+section.tab{display:none;border:1px solid var(--line-2);border-radius:0 12px 12px 12px;background:var(--panel-2);padding:20px}
+section.tab.active{display:block}
+
+.grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)} .wrap{padding:0 16px}}
+
+/* Controls */
+.controls{display:flex;flex-direction:column;gap:8px;position:sticky;top:12px}
+.controls h4{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--faint);margin:10px 0 0;font-weight:650}
+button.btn{font:inherit;font-size:13.3px;font-weight:550;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel-3);color:var(--text);cursor:pointer;text-align:left;transition:background .12s,border-color .12s}
+button.btn:hover{border-color:var(--accent-dim);background:#26323f}
+button.btn:disabled{opacity:.55;cursor:wait}
+button.btn.primary{background:var(--accent-dim);border-color:var(--accent)}
+button.btn.primary:hover{background:var(--accent);color:#04110f}
+button.btn.primary .k{color:#c9f5ee} button.btn.primary:hover .k{color:#04110f}
+button.btn.danger{border-color:#5a2a2c;background:#241a1d}
+button.btn.danger:hover{border-color:var(--danger);background:#3a2023}
+button.btn .k{display:inline-block;min-width:18px;font-weight:700;color:var(--accent)}
+button.btn.danger .k{color:var(--danger)}
+.row{display:flex;gap:6px} .row > *{flex:1;min-width:0}
+.atk-box{border:1px dashed #5a3236;border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:7px;background:#1a1417}
+.atk-box .t{font-size:12px;color:#f0a4a7;font-weight:600}
+.atk-box .h{font-size:11.5px;color:var(--faint)}
+label.f{font-size:11.5px;color:var(--muted)}
+input[type=text]{width:100%;padding:8px 10px;font-size:13px;background:var(--bg);color:var(--text);border:1px solid var(--line-2);border-radius:6px;font-family:var(--sans)}
+input[type=text]:focus{outline:2px solid var(--accent-dim);border-color:var(--accent)}
+.chk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:7px;cursor:pointer}
+
+/* Flow panel */
+.flow{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;margin-bottom:16px}
+.flow-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 16px;border-bottom:1px solid var(--line);background:#18212b;flex-wrap:wrap}
+.flow-head .lbl{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.flow-title{font-size:13px;font-weight:580}
+.diagram{overflow-x:auto;padding:6px 10px 0}
+.diagram svg{display:block;width:100%;min-width:640px;height:auto}
+svg .nd rect{fill:var(--panel-2);stroke:var(--line-2);stroke-width:1.5;transition:fill .2s,stroke .2s}
+svg .nd .nt{fill:var(--text);font:600 14px var(--sans);text-anchor:middle}
+svg .nd .ns{fill:var(--muted);font:11.5px var(--sans);text-anchor:middle}
+svg .nd.atk rect{stroke:#5a3236;stroke-dasharray:5 4;fill:#1a1417}
+svg .nd.active rect{stroke:var(--accent);fill:var(--accent-bg);stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 7px rgba(63,182,168,.6))}
+svg .nd.done rect{stroke:var(--accent-dim);stroke-width:2}
+svg .nd.bad rect{stroke:var(--danger);fill:var(--danger-bg);stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 7px rgba(239,90,95,.55))}
+svg .nd.warn rect{stroke:var(--warn);fill:var(--warn-bg);stroke-width:2.5;stroke-dasharray:none}
+svg .ed{stroke:var(--line-2);stroke-width:1.6;fill:none;marker-end:url(#mk)}
+svg .ed.atk{stroke:#5a3236;stroke-dasharray:5 5}
+svg .ed.store{stroke-dasharray:3 4;marker-end:none}
+svg .ed.done{stroke:var(--accent-dim);stroke-dasharray:none;marker-end:url(#mk-d)}
+svg .ed.active{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:8 5;marker-end:url(#mk-a);animation:dash .7s linear infinite}
+svg .ed.bad{stroke:var(--danger);stroke-width:2.6;stroke-dasharray:8 5;marker-end:url(#mk-b);animation:dash .7s linear infinite}
+svg .ed.store.done,svg .ed.store.active,svg .ed.store.bad{marker-end:none}
+@keyframes dash{to{stroke-dashoffset:-26}}
+svg .el{fill:var(--faint);font:11px var(--sans);text-anchor:middle;paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+@media(prefers-reduced-motion:reduce){svg .ed.active,svg .ed.bad{animation:none}}
+
+.steps{list-style:none;padding:4px 16px 10px}
+.steps li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:start;padding:7px 0;border-top:1px dashed var(--line);animation:fadein .25s ease}
+.steps li:first-child{border-top:0}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.steps .no{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-dim)}
+.steps li.bad .no{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+.steps li.warn .no{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.steps .chip{font-size:10.5px;font-weight:650;padding:1px 7px;border-radius:4px;background:var(--panel-3);color:var(--muted);margin-right:7px;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}
+.steps b{font-weight:600;font-size:13px}
+.steps .d{color:var(--muted);font-size:12.3px;margin-top:1px;word-break:break-word}
+.steps .ms{font-family:var(--mono);font-size:11.5px;color:var(--faint);white-space:nowrap;padding-top:2px}
+.steps .tong{display:block;border-top:1px solid var(--line);padding-top:8px;color:var(--faint);font-size:12px}
+.steps .wait{display:block;color:var(--accent);font-size:13px;padding:10px 0}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--accent-dim);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Results */
+.out{min-height:120px}
+.empty{color:var(--faint);font-size:13px;padding:30px 10px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+.status{display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:9px;margin-bottom:14px;font-size:14px;font-weight:580;border:1px solid var(--line-2);background:var(--panel)}
+.status .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:var(--faint)}
+.status.ok{border-color:var(--accent-dim);background:var(--ok-bg)} .status.ok .dot{background:var(--ok);box-shadow:0 0 9px var(--ok)}
+.status.bad{border-color:#6a2c30;background:var(--danger-bg)} .status.bad .dot{background:var(--danger);box-shadow:0 0 9px var(--danger)}
+.status.warn{border-color:#6a5020;background:var(--warn-bg)} .status.warn .dot{background:var(--warn)}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:14px;overflow:hidden}
+.card-h{padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:620;background:#18212b}
+.card-h .m{color:var(--muted);font-weight:450;font-size:12.3px}
+.card-b{padding:12px 14px}
+.cap{font-size:12.3px;color:var(--muted);margin-top:8px}
+.cap b{color:var(--text);font-weight:600}
+
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:14px}
+.cmp-box{border:1px solid var(--line-2);border-radius:9px;padding:9px 12px;background:var(--panel)}
+.cmp-box span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.cmp-box code{font-size:11.5px;color:var(--accent);word-break:break-all}
+.cmp-op{display:grid;place-items:center;font-size:24px;font-weight:700;border-radius:9px}
+.cmp-op.ok{color:var(--ok);background:var(--ok-bg)} .cmp-op.bad{color:var(--danger);background:var(--danger-bg)}
+.cmp.bad .cmp-box:last-child code{color:#ff9ea1}
+@media(max-width:640px){.cmp{grid-template-columns:minmax(0,1fr)} .cmp-op{padding:2px}}
+
+.tree-wrap{overflow-x:auto;padding:4px 0}
+.tree-wrap svg{display:block;margin:0 auto}
+svg .tl{stroke:var(--line-2);stroke-width:1.4}
+svg .tl.chg{stroke:#8a3a3e} svg .tl.path{stroke:var(--accent);stroke-width:2.4}
+svg .tn rect{fill:var(--panel-3);stroke:var(--line-2);stroke-width:1.2}
+svg .tn text{fill:var(--muted);font:10px var(--mono);text-anchor:middle}
+svg .tn.root rect{stroke:var(--accent);fill:var(--accent-bg)} svg .tn.root text{fill:var(--accent);font-size:11px}
+svg .tn.chg rect{stroke:var(--danger);fill:var(--danger-bg)} svg .tn.chg text{fill:#ff9ea1}
+svg .tn.sib rect{stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3} svg .tn.sib text{fill:var(--warn)}
+svg .tn.path rect{stroke-width:2.6} svg .tn.path:not(.chg) rect{stroke:var(--accent)}
+svg .tn.leaf{cursor:pointer} svg .tn.leaf:hover rect{stroke:var(--text)}
+svg .tn.sel rect{stroke-width:3}
+svg .ti{fill:var(--faint);font:10px var(--sans);text-anchor:middle}
+svg .tr{fill:var(--accent);font:600 11px var(--sans);text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11.8px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:13px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0;border:1.5px solid}
+.lg-chg{border-color:var(--danger)!important;background:var(--danger-bg)} .lg-path{border-color:var(--accent)!important;background:var(--accent-bg)} .lg-sib{border-color:var(--warn)!important;border-style:dashed!important}
+
+table.data{width:100%;border-collapse:collapse;font-size:12.6px}
+table.data th,table.data td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+table.data th{color:var(--muted);font-weight:560;font-size:11.5px;white-space:nowrap}
+table.data td.mono{font-family:var(--mono);font-size:11.3px;color:var(--muted);word-break:break-all}
+table.data tr.bad td{background:var(--danger-bg)}
+table.data tr.warn td{background:var(--warn-bg)}
+table.data tr:last-child td{border-bottom:none}
+.tbl-wrap{overflow-x:auto}
+.kv td:first-child{color:var(--muted);width:210px}
+.tag{display:inline-block;font-size:10.8px;padding:2px 8px;border-radius:4px;font-weight:650;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.bad{background:var(--danger-bg);color:#ff9ea1}
+.tag.warn{background:var(--warn-bg);color:#f0cf7a} .tag.n{background:var(--panel-3);color:var(--muted)}
+.tag.blue{background:#13233a;color:#8ab8ff}
+.proof-end{margin-top:10px;padding:9px 12px;border-radius:8px;font-size:12.8px}
+.proof-end.ok{background:var(--ok-bg);color:var(--ok)} .proof-end.bad{background:var(--danger-bg);color:#ff9ea1}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.two .card{margin-bottom:0}
+ul.plain{list-style:none} ul.plain li{padding:5px 0;border-bottom:1px dashed var(--line);font-size:12.8px} ul.plain li:last-child{border-bottom:none}
+pre.log{white-space:pre-wrap;word-break:break-all;font-size:11px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px;margin-top:8px;max-height:220px;overflow:auto}
+
+:root{--sig:#5eead4;--seal:#f2c46d;--alarm:#ff5d6c}
+.diagram svg{background:radial-gradient(130% 120% at 50% 0%,#111c26 0%,#0b1218 78%);border-radius:10px}
+svg .nd{transition:opacity .45s}
+svg .nd rect{fill:#121b24;stroke:rgba(150,178,200,.24);stroke-width:1.2;transition:stroke .4s,fill .4s}
+svg .nd .nt{fill:#e2eaf1}
+svg .nd .ns{fill:#7c8b9a;transition:fill .4s}
+svg .nd .ns.sig{fill:var(--sig)} svg .nd .ns.seal{fill:var(--seal)} svg .nd .ns.alarm{fill:#ff8f99}
+svg.dang-chay .nd:not(.active):not(.done):not(.bad):not(.warn){opacity:.38}
+svg.dang-chay .ed:not(.active):not(.done):not(.bad){opacity:.35}
+svg.dang-chay .el{opacity:.5}
+svg .nd.active rect{stroke:var(--sig);fill:#0f2826;stroke-width:1.6;stroke-dasharray:none;filter:none;animation:tho 1.8s ease-in-out infinite}
+svg .nd.done rect{stroke:rgba(94,234,212,.42);stroke-width:1.3}
+svg .nd.bad rect{stroke:var(--alarm);fill:#2a1216;stroke-width:1.6;stroke-dasharray:none;filter:none;animation:tho-do 1.4s ease-in-out infinite}
+svg .nd.warn rect{stroke:var(--warn);fill:#2a2112;stroke-width:1.6;stroke-dasharray:none;filter:none}
+svg .nd.niem-phong rect{animation:niem-phong 1.7s ease-out}
+svg .nd.chop rect{animation:chop .16s steps(1) 6}
+svg .nd.rung{animation:rung .3s linear 2}
+@keyframes tho{0%,100%{filter:drop-shadow(0 0 3px rgba(94,234,212,.3))}50%{filter:drop-shadow(0 0 12px rgba(94,234,212,.75))}}
+@keyframes tho-do{0%,100%{filter:drop-shadow(0 0 3px rgba(255,93,108,.35))}50%{filter:drop-shadow(0 0 13px rgba(255,93,108,.85))}}
+@keyframes niem-phong{0%{stroke:var(--seal);filter:drop-shadow(0 0 18px rgba(242,196,109,.95))}60%{stroke:var(--seal)}100%{filter:drop-shadow(0 0 0 rgba(242,196,109,0))}}
+@keyframes chop{0%{stroke:var(--alarm);fill:#3a1418}50%{stroke:rgba(150,178,200,.24);fill:#121b24}}
+@keyframes rung{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+svg .ed{stroke:rgba(150,178,200,.22);stroke-width:1.2;transition:stroke .4s,opacity .45s}
+svg .ed.active{stroke:rgba(94,234,212,.5);stroke-width:1.3;stroke-dasharray:none;animation:none}
+svg .ed.done{stroke:rgba(94,234,212,.25);stroke-dasharray:none}
+svg .ed.bad{stroke:rgba(255,93,108,.55);stroke-width:1.3;stroke-dasharray:none;animation:none}
+svg .ed.atk{stroke:rgba(255,93,108,.3);stroke-dasharray:4 5}
+svg .ed.store{stroke-dasharray:2 5}
+svg .el{fill:#627080;stroke:#0e161e}
+/* vệt sáng */
+svg .sao{pointer-events:none}
+svg .sao.sig circle{fill:var(--sig)} svg .sao.seal circle{fill:var(--seal)} svg .sao.alarm circle{fill:var(--alarm)}
+svg .sao.sig circle.dau{fill:#f1fffc} svg .sao.seal circle.dau{fill:#fff7e3} svg .sao.alarm circle.dau{fill:#ffe6e9}
+svg .song-xung{fill:none;stroke-width:2;pointer-events:none}
+/* 4 cảm biến */
+svg .cb .day{stroke:rgba(150,178,200,.14);stroke-width:1}
+svg .cb .loi{fill:#8fa3b4;opacity:.7;transition:fill .2s,opacity .2s}
+svg .cb .song{fill:none;stroke:var(--sig);stroke-width:1;opacity:0;transform-box:fill-box;transform-origin:center}
+svg .cb .cbv{fill:var(--sig);font:500 11px var(--mono);text-anchor:middle;opacity:0}
+svg .cb-cap{fill:#627080;font:10.5px var(--sans)}
+svg.dang-do .cb .loi{fill:var(--sig);opacity:1}
+svg.dang-do .cb .song{animation:song 1.6s ease-out infinite}
+svg .cb.phat .loi{fill:#f1fffc;opacity:1}
+svg .cb.phat .cbv{animation:hien-tat .95s ease-out}
+@keyframes song{0%{transform:scale(1);opacity:.85}100%{transform:scale(4.2);opacity:0}}
+@keyframes hien-tat{0%{opacity:0;transform:translateY(4px)}25%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-5px)}}
+/* cây kết quả */
+svg .moc{opacity:0;animation:moc .5s ease-out forwards}
+@keyframes moc{from{opacity:0}to{opacity:1}}
+
+.tree-wrap.cho .tn.chg:not(.lo) rect{fill:var(--panel-3);stroke:var(--line-2);stroke-width:1.2}
+.tree-wrap.cho .tn.chg:not(.lo) text{fill:var(--muted)}
+.tree-wrap.cho .tl.chg:not(.lo){stroke:var(--line-2);stroke-width:1.4}
+svg .tn.lo rect{animation:loe .9s ease-out}
+svg .tl.lo{stroke:var(--alarm);transition:stroke .3s}
+@keyframes loe{0%{filter:none}30%{filter:drop-shadow(0 0 12px rgba(255,93,108,1))}100%{filter:none}}
+svg .tn.root.nhay rect{animation:tho-do 1.2s ease-in-out 2}
+svg .tn.quet-ok rect{stroke:var(--sig);fill:#0f2826;transition:stroke .5s,fill .5s}
+svg .tn.quet-bad rect{stroke:var(--alarm);fill:var(--danger-bg);stroke-width:3;filter:drop-shadow(0 0 9px rgba(255,93,108,.9))}
+.tia-cap{min-height:20px;font-size:12.6px;color:var(--text);margin-top:6px}
+.tia-cap b{color:#ff9ea1}
+
+.vong-bam{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center}
+@media(max-width:700px){.vong-bam{grid-template-columns:minmax(0,1fr)}}
+.vong-bam svg{display:block;width:250px;height:250px;max-width:100%}
+.vong-bam .vb{stroke:var(--accent-dim);stroke-width:2;stroke-linecap:round;transition:stroke .3s}
+.vong-bam .vb.b0{stroke:#25333f}
+.vong-bam .vb.lat{stroke:var(--alarm);filter:drop-shadow(0 0 3px rgba(255,93,108,.9))}
+.vong-bam .vien{fill:none;stroke:#1b2733}
+.vong-bam .so{font:700 42px var(--mono);fill:var(--alarm);text-anchor:middle}
+.vong-bam .so-p{font:12px var(--sans);fill:var(--muted);text-anchor:middle}
+.vong-chu{display:flex;gap:16px;font-size:11.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.vong-chu i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+
+.dau{display:flex;gap:16px;align-items:center}
+.dau svg{flex:0 0 auto}
+.dau svg.vang{filter:drop-shadow(0 0 10px rgba(242,196,109,.28))}
+.dau-doi{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;padding:8px 0}
+.dau-doi figure{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0}
+.dau-doi figure svg.vang{filter:drop-shadow(0 0 10px rgba(242,196,109,.28))}
+.dau-doi figcaption{font-size:12px;color:var(--muted);text-align:center}
+.dau-doi .op{font-size:34px;font-weight:700;width:52px;height:52px;display:grid;place-items:center;border-radius:10px}
+.dau-doi .op.ok{color:var(--ok);background:var(--ok-bg)} .dau-doi .op.bad{color:var(--danger);background:var(--danger-bg)}
+
+.tg{display:block;width:100%;height:auto}
+.tg-so-cai{stroke:var(--seal);stroke-opacity:.5;stroke-width:1.4}
+.tg-so-cai-t{fill:var(--seal);opacity:.85;font:11.5px var(--sans)}
+.tg-chi{stroke:#2a3946;stroke-width:2;stroke-linecap:round}
+.tg-chi-t{fill:var(--faint);font:11px var(--sans);text-anchor:end}
+.tg-hat{opacity:0;animation:tg-hien .55s ease-out forwards;animation-delay:var(--d)}
+@keyframes tg-hien{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tg-neo{stroke:var(--seal);stroke-width:1.3;stroke-dasharray:100;stroke-dashoffset:100;animation:tg-ve .7s ease-out forwards;animation-delay:calc(var(--d) + .3s)}
+@keyframes tg-ve{to{stroke-dashoffset:0}}
+.tg-dau{fill:var(--seal)}
+.tg-neo-cut{stroke:var(--faint);stroke-width:1.2;stroke-dasharray:2 3}
+.tg-hoi{fill:var(--faint);font:700 12px var(--sans);text-anchor:middle}
+.tg-c{fill:#0f2826;stroke:var(--sig);stroke-width:2}
+.tg-ma{fill:var(--text);font:600 11px var(--mono);text-anchor:middle}
+.tg-kq{fill:var(--muted);font:11px var(--sans);text-anchor:middle}
+.tg-loai{font:700 11.5px var(--sans);text-anchor:middle;fill:var(--sig)}
+.tg-giai{font:10.5px var(--sans);text-anchor:middle;fill:var(--muted)}
+.tg-kl{opacity:0;animation:tg-kl .5s ease-out forwards;animation-delay:var(--k,0s)}
+@keyframes tg-kl{from{opacity:0}to{opacity:1}}
+.tg-nut{fill:none;stroke:#ffd9dd;stroke-width:1.5;stroke-linejoin:round}
+.tg-khac{fill:var(--alarm);font:700 15px var(--sans);text-anchor:start}
+.tg-gach{stroke:var(--alarm);stroke-width:1.4}
+.tg-hat.sua .tg-c{animation:tg-sua .6s ease-out forwards;animation-delay:var(--k)}
+@keyframes tg-sua{to{fill:#2a1216;stroke:var(--alarm)}}
+.tg-hat.sua .tg-loai{fill:var(--alarm)}
+.tg-hat.xoa .tg-c{animation:tg-xoa .7s ease-out forwards;animation-delay:var(--k)}
+@keyframes tg-xoa{to{fill:rgba(0,0,0,0);stroke:var(--alarm);stroke-dasharray:3 3;opacity:.6}}
+.tg-hat.xoa .tg-loai{fill:var(--alarm)}
+.tg-hat.chen .tg-c{animation:tg-ao 1.3s ease-in-out infinite;animation-delay:var(--k)}
+@keyframes tg-ao{0%,100%{fill:#2a2112;stroke:var(--warn);opacity:1}50%{fill:#2a2112;stroke:var(--warn);opacity:.3}}
+.tg-hat.chen .tg-loai{fill:var(--warn)}
+.tg:not(.chay) *,.dm:not(.chay) *{animation-play-state:paused!important}
+
+.dm{display:block;width:100%;height:auto}
+.dm-t{fill:var(--text);font:600 12.5px var(--sans)}
+.dm-k rect{fill:#141e28;stroke:rgba(150,178,200,.3);stroke-width:1.2}
+.dm-vt{fill:var(--faint);font:10.5px var(--sans);text-anchor:middle}
+.dm-ma{fill:var(--text);font:600 10.5px var(--mono);text-anchor:middle}
+.dm-kq{font:600 11px var(--sans);text-anchor:middle;opacity:0;animation:tg-kl .4s ease-out forwards;animation-delay:calc(var(--t) + .35s)}
+.dm-kq.khop{fill:var(--sig)} .dm-kq.lech{fill:var(--alarm)} .dm-kq.nham{fill:var(--warn)}
+.dm-o.nga .dm-k{transform-box:fill-box;transform-origin:100% 100%;animation:dm-nga .55s cubic-bezier(.55,0,.8,.3) forwards;animation-delay:var(--t)}
+@keyframes dm-nga{to{transform:rotate(17deg)}}
+.dm-o.nga .dm-k rect{animation:dm-do .3s ease-out forwards;animation-delay:var(--t)}
+@keyframes dm-do{to{fill:#2a1216;stroke:var(--alarm)}}
+.dm-o.nga.nham .dm-k rect{animation-name:dm-vang}
+@keyframes dm-vang{to{fill:#2a2112;stroke:var(--warn)}}
+.dm-o.dung .dm-k rect{animation:dm-xanh .5s ease-out forwards;animation-delay:var(--t)}
+@keyframes dm-xanh{to{stroke:var(--sig);fill:#0f2826}}
+.dm-o.smt.sua .dm-k rect{animation:dm-do .4s ease-out forwards;animation-delay:var(--t)}
+.dm-o.smt.xoa .dm-k rect{animation:dm-ma .4s ease-out forwards;animation-delay:var(--t)}
+@keyframes dm-ma{to{fill:rgba(0,0,0,0);stroke:var(--alarm);stroke-dasharray:4 3}}
+.dm-o.smt.chen .dm-k rect{animation:dm-vang .4s ease-out forwards;animation-delay:var(--t)}
+.dm-o.smt .dm-kq.sua,.dm-o.smt .dm-kq.xoa{fill:var(--alarm)} .dm-o.smt .dm-kq.chen{fill:var(--warn)}
+
+.khien-wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px;align-items:center}
+@media(max-width:820px){.khien-wrap{grid-template-columns:minmax(0,1fr)}}
+.khien{position:relative;width:320px;height:230px;max-width:100%}
+.khien-dau{position:absolute;left:94px;top:44px;width:132px;height:132px}
+.khien-dau.choang svg{animation:choang 1s ease-out}
+@keyframes choang{0%{filter:drop-shadow(0 0 0 rgba(242,196,109,0))}30%{filter:drop-shadow(0 0 24px rgba(242,196,109,1))}100%{filter:drop-shadow(0 0 10px rgba(242,196,109,.28))}}
+.khien-lop{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.khien-gia{fill:#ff8f99;font:11px var(--mono);transition:opacity .8s}
+.khien-chu{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:12.5px;color:var(--seal);opacity:0;transition:opacity .7s}
+.khien-chu.hien{opacity:1}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <h1>Nghiên cứu và ứng dụng cấu trúc dữ liệu Merkle&nbsp;Tree trong xác thực toàn vẹn dữ liệu và điều tra số</h1>
+      <div class="pill" id="fabric" onclick="kiemTraFabric()" title="Bấm để kiểm tra lại"><span class="dot"></span><span id="fabric-txt">Đang kiểm tra Hyperledger Fabric…</span></div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="active" data-tab="1" onclick="moTab(1)"><b>01</b>Xác thực toàn vẹn dữ liệu</button>
+      <button data-tab="2" onclick="moTab(2)"><b>02</b>Chuỗi lưu vết chứng cứ số</button>
+      <button data-tab="3" onclick="moTab(3)"><b>03</b>Dữ liệu trên blockchain</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="tab active" id="tab-1">
+    <div class="grid">
+      <aside class="controls">
+        <button class="btn primary" onclick="thuThap()"><span class="k">1</span> Thu thập &amp; đăng ký lên blockchain</button>
+        <label class="chk"><input type="checkbox" id="co-dinh"> Dùng bộ dữ liệu mẫu cố định</label>
+        <button class="btn" onclick="xemDuLieu()"><span class="k">2</span> Xem dữ liệu trong kho</button>
+
+        <div class="atk-box">
+          <div class="t">Mô phỏng bên thứ ba sửa dữ liệu</div>
+          <div class="h">Sửa thẳng vào tệp trong kho — hệ thống không được báo trước.</div>
+          <div class="row">
+            <div><label class="f">Vị trí (0–15)</label><input type="text" id="sua-vi-tri"></div>
+            <div><label class="f">Giá trị mới</label><input type="text" id="sua-gia-tri"></div>
+          </div>
+          <button class="btn danger" onclick="suaDuLieu()"><span class="k">!</span> Sửa bản ghi</button>
+        </div>
+
+        <button class="btn primary" onclick="xacMinh()"><span class="k">3</span> Xác minh toàn vẹn</button>
+
+        <h4>Kiểm tra 1 bản ghi · vị trí (0–15)</h4>
+        <div class="row">
+          <input type="text" id="proof-vi-tri" aria-label="Vị trí bản ghi">
+          <button class="btn" onclick="kiemTraProof(parseInt(document.getElementById('proof-vi-tri').value))">Merkle Proof</button>
+        </div>
+      </aside>
+      <div>
+        <div class="flow" id="flow-1"></div>
+        <div class="out" id="out-1"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-2">
+    <div class="grid">
+      <aside class="controls">
+        <button class="btn" onclick="xemLuuVet()"><span class="k">1</span> Xem chuỗi lưu vết</button>
+
+        <div class="atk-box">
+          <div class="t">Mô phỏng bên thứ ba xóa dấu vết</div>
+          <div><label class="f">Mã sự kiện</label><input type="text" id="lv-ma"></div>
+          <div><label class="f">Kết quả mới (khi sửa / chèn)</label><input type="text" id="lv-noi-dung"></div>
+          <div class="row">
+            <button class="btn danger" onclick="suaLuuVet('sua')">Sửa</button>
+            <button class="btn danger" onclick="suaLuuVet('xoa')">Xóa</button>
+            <button class="btn danger" onclick="suaLuuVet('chen')">Chèn</button>
+          </div>
+        </div>
+
+        <button class="btn primary" onclick="kiemTraLuuVet()"><span class="k">2</span> Kiểm tra toàn vẹn chuỗi lưu vết</button>
+      </aside>
+      <div>
+        <div class="flow" id="flow-2"></div>
+        <div class="out" id="out-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="tab" id="tab-3">
+    <div class="grid">
+      <aside class="controls">
+        <button class="btn primary" onclick="xemBlockchain()">Đọc toàn bộ dữ liệu trên blockchain</button>
+
+        <div class="atk-box">
+          <div class="t">Mô phỏng ghi đè sổ cái</div>
+          <button class="btn danger" onclick="thuGhiDe()"><span class="k">!</span> Thử ghi đè Merkle Root</button>
+        </div>
+      </aside>
+      <div>
+        <div class="flow" id="flow-3"></div>
+        <div class="out" id="out-3"><div class="empty">Bấm nút bên trái để truy vấn sổ cái.</div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* Tiện ích */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rut = (h, n = 10) => h ? String(h).slice(0, n) + "…" : "—";
+const soVN = (x) => String(x).replace(".", ",");
+
+/* SHA-256 */
+function sha256Hex(bytes){
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const ror = (x, n) => (x >>> n) | (x << (32 - n));
+  const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(total - 8, Math.floor(len / 0x20000000)); dv.setUint32(total - 4, (len << 3) >>> 0);
+  const W = new Uint32Array(64);
+  for(let off = 0; off < total; off += 64){
+    for(let t = 0; t < 16; t++) W[t] = dv.getUint32(off + t * 4);
+    for(let t = 16; t < 64; t++){
+      const s0 = ror(W[t-15], 7) ^ ror(W[t-15], 18) ^ (W[t-15] >>> 3), s1 = ror(W[t-2], 17) ^ ror(W[t-2], 19) ^ (W[t-2] >>> 10);
+      W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for(let t = 0; t < 64; t++){
+      const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) >>> 0;
+      const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  return H.map(x => x.toString(16).padStart(8, "0")).join("");
+}
+const sha256Chuoi = (s) => sha256Hex(new TextEncoder().encode(String(s)));
+const bitCuaHex = (hex) => [...String(hex)].flatMap(ch => { const v = parseInt(ch, 16); return [3, 2, 1, 0].map(k => (v >> k) & 1); });
+function soBitKhac(a, b){
+  if(!a || !b) return 0;
+  const x = bitCuaHex(a), y = bitCuaHex(b);
+  return x.reduce((n, v, i) => n + (v !== y[i] ? 1 : 0), 0);
+}
+
+/* Con dấu vân tay vẽ từ 76 bit đầu của Merkle Root, kind: seal / ok / bad */
+function conDau(hex, kind = "seal", size = 84){
+  if(!hex || String(hex).length < 19) return "";
+  const b = bitCuaHex(hex), mau = kind === "bad" ? "var(--alarm)" : kind === "ok" ? "var(--sig)" : "var(--seal)";
+  let s = `<svg class="${kind === "seal" ? "vang" : ""}" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="Con dấu của Merkle Root ${esc(String(hex).slice(0, 8))}"><title>Con dấu sinh từ Merkle Root ${esc(String(hex).slice(0, 16))}…</title>`
+        + `<circle cx="50" cy="50" r="47" fill="none" stroke="${mau}" stroke-width="2.2"/>`
+        + `<circle cx="50" cy="50" r="37.5" fill="none" stroke="${mau}" stroke-width=".8" stroke-dasharray="1.6 2.6" opacity=".65"/>`;
+  for(let i = 0; i < 48; i++) if(b[i]){            // vòng ngoài: 48 vạch = bit 0–47
+    const a = i / 48 * 2 * Math.PI - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+    s += `<line x1="${(50 + 40 * c).toFixed(2)}" y1="${(50 + 40 * sn).toFixed(2)}" x2="${(50 + 45 * c).toFixed(2)}" y2="${(50 + 45 * sn).toFixed(2)}" stroke="${mau}" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  const o = 25.5, w = 7;                           // lõi 7×7 đối xứng trái–phải = bit 48–75
+  for(let r = 0; r < 7; r++) for(let k = 0; k < 4; k++) if(b[48 + r * 4 + k])
+    for(const x of new Set([k, 6 - k])) s += `<rect x="${o + x * w + .7}" y="${o + r * w + .7}" width="${w - 1.4}" height="${w - 1.4}" rx="1.4" fill="${mau}"/>`;
+  return s + `</svg>`;
+}
+
+/* Vòng 256 vạch, mỗi vạch là 1 bit của hash, bit bị lật thì sáng đỏ */
+let TL_ID = 0;
+const VB_R0 = 74, VB_R1 = 100, VB_R0B = 80;
+function vachBit(i, bit){
+  const a = i / 256 * 2 * Math.PI - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), r2 = bit ? VB_R1 : VB_R0B;
+  return [(VB_R0 * c).toFixed(2), (VB_R0 * s).toFixed(2), (r2 * c).toFixed(2), (r2 * s).toFixed(2)];
+}
+function luoiTuyetLo(hexTruoc, hexSau, moTa){
+  const a = bitCuaHex(hexTruoc), b = bitCuaHex(hexSau), id = "tl" + (++TL_ID);
+  const n = a.reduce((k, v, i) => k + (v !== b[i] ? 1 : 0), 0);
+  let v = "";
+  a.forEach((bit, i) => { const [x1, y1, x2, y2] = vachBit(i, bit); v += `<line class="vb b${bit}" data-i="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; });
+  const html = `<div class="vong-bam" id="${id}"><div><svg viewBox="-122 -122 244 244" role="img" aria-label="256 bit của hash lá trước và sau khi sửa">`
+    + `<circle class="vien" r="66"/><circle class="vien" r="108"/>${v}`
+    + `<text class="so" y="8">0</text><text class="so-p" y="30">/ 256 bit đã lật</text></svg>`
+    + `<div class="vong-chu"><span><i style="background:var(--accent-dim)"></i>bit 1</span><span><i style="background:#25333f"></i>bit 0</span><span><i style="background:var(--alarm)"></i>bit bị lật</span></div></div>`
+    + `<div><div class="cap" style="font-size:13.5px;margin-top:0">${moTa} → <b>${n}/256 bit (${(n / 2.56).toFixed(0)}%)</b> trong hash thay đổi.</div>`
+    + `<div class="cap">Đây là <b>hiệu ứng tuyết lở</b> của SHA-256: đổi dù chỉ 1 ký tự thì khoảng một nửa số bit lật ngẫu nhiên, nên không có cách sửa “nhẹ nhàng” để hash chỉ khác một chút.</div></div></div>`;
+  return {html, chay: () => chayTuyetLo(id, b)};
+}
+async function chayTuyetLo(id, bitSau){
+  const box = $(id); if(!box) return;
+  const vach = [...box.querySelectorAll(".vb")], dem = box.querySelector(".so");
+  const lat = vach.map((_, i) => i).filter(i => !vach[i].classList.contains("b" + bitSau[i]));
+  for(let i = lat.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [lat[i], lat[j]] = [lat[j], lat[i]]; }
+  await sleep(600);
+  for(let k = 0; k < lat.length; k++){
+    if(!document.body.contains(box)) return;
+    const i = lat[k], [x1, y1, x2, y2] = vachBit(i, bitSau[i]);
+    const e = vach[i]; e.setAttribute("x2", x2); e.setAttribute("y2", y2); e.setAttribute("class", `vb b${bitSau[i]} lat`);
+    dem.textContent = k + 1;
+    if(k % 2) await sleep(14);
+  }
+  dem.textContent = lat.length;
+}
+function gio(iso){
+  if(!iso) return "—";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})/);
+  return m ? `${m[4]} ${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+async function api(url, body){
+  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  try { const r = await fetch(url, opt); return await r.json(); }
+  catch(e){ return {ok:false, error:"Không kết nối được tới máy chủ web"}; }
+}
+const hopTT = (kind, text) => `<div class="status ${kind}"><span class="dot"></span><span>${text}</span></div>`;
+function moTab(n){
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab == n));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + n));
+}
+function khoaNut(dangChay){ document.querySelectorAll("button.btn").forEach(b => b.disabled = dangChay); }
+
+/* Sơ đồ luồng hoạt động */
+const TEN_TP = {iot:"Cảm biến IoT", gw:"Gateway", kho:"Kho dữ liệu", bc:"Blockchain", lv:"Chuỗi lưu vết", atk:"Bên thứ ba"};
+const NODES = {
+  iot:{x:20,  y:113, t:"Cảm biến IoT",       s:"nguồn dữ liệu"},
+  gw: {x:250, y:113, t:"Gateway",            s:"SHA-256 · Merkle Tree"},
+  kho:{x:500, y:20,  t:"Kho dữ liệu",        s:"dữ liệu gốc · chuỗi lưu vết"},
+  lv: {x:500, y:206, t:"Chuỗi lưu vết",      s:"Sparse Merkle Tree"},
+  bc: {x:770, y:113, t:"Hyperledger Fabric", s:"lưu Merkle Root bất biến"},
+  atk:{x:770, y:20,  t:"Bên thứ ba",         s:"can thiệp trái phép"},
+};
+const EDGES = [
+  {id:"iot-gw",  d:"M190 145 L246 145"},
+  {id:"gw-kho",  d:"M405 113 L496 66",   l:"lưu / đọc dữ liệu", lx:430, ly:80},
+  {id:"gw-bc",   d:"M420 145 L766 145",  l:"ghi / đọc Merkle Root", lx:700, ly:138},
+  {id:"gw-lv",   d:"M405 177 L496 226",  l:"ghi sự kiện", lx:425, ly:222},
+  {id:"lv-bc",   d:"M670 238 L851 181",  l:"ghi 2 root", lx:792, ly:226},
+  {id:"atk-kho", d:"M770 52 L674 52",    l:"sửa tệp", lx:722, ly:45, cls:"atk"},
+  {id:"kho-lv",  d:"M560 84 L560 206",   cls:"store"},
+];
+function veSoDo(){
+  let s = `<svg viewBox="0 0 960 290" role="img" aria-label="Sơ đồ luồng hoạt động của hệ thống"><rect width="960" height="290" fill="url(#luoi-cham)"/>`;
+  for(const e of EDGES) s += `<path class="ed ${e.cls||""}" data-e="${e.id}" d="${e.d}"/>`;
+  for(const e of EDGES) if(e.l) s += `<text class="el" x="${e.lx}" y="${e.ly}">${e.l}</text>`;
+  for(const [id, n] of Object.entries(NODES)){
+    s += `<g class="nd ${id === "atk" ? "atk" : ""}" data-n="${id}"><rect x="${n.x}" y="${n.y}" width="170" height="64" rx="10"/>`
+       + `<text class="nt" x="${n.x+85}" y="${n.y+28}">${n.t}</text><text class="ns" x="${n.x+85}" y="${n.y+47}">${n.s}</text></g>`;
+  }
+  return s + veCamBien() + `</svg>`;
+}
+
+
+const NSVG = "http://www.w3.org/2000/svg";
+let SO_ROOT = 0;
+const svgCua = (f) => f.querySelector(".diagram svg");
+
+function vetSang(svg, d, mau = "sig", T = 700, nguoc = false){
+  return new Promise(xong => {
+    if(!svg) return xong();
+    const g = document.createElementNS(NSVG, "g"); g.setAttribute("class", "sao " + mau);
+    const p = document.createElementNS(NSVG, "path"); p.setAttribute("d", d); p.setAttribute("fill", "none");
+    g.appendChild(p);
+    const N = 10, ds = [];
+    for(let k = 0; k < N; k++){
+      const c = document.createElementNS(NSVG, "circle");
+      c.setAttribute("r", k ? (2.4 * (1 - k / N) + .4).toFixed(2) : "3.2");
+      c.setAttribute("opacity", "0");
+      if(!k){ c.setAttribute("class", "dau"); c.setAttribute("filter", "url(#sang)"); }
+      g.appendChild(c); ds.push(c);
+    }
+    svg.appendChild(g);
+    const L = p.getTotalLength(), tre = Math.min(.06, 5 / Math.max(L, 1)), t0 = performance.now();
+    (function b(t){
+      const u = (t - t0) / T;
+      ds.forEach((c, k) => {
+        const v = u - k * tre;
+        if(v < 0 || v > 1){ c.setAttribute("opacity", "0"); return; }
+        const e = v < .5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
+        const q = p.getPointAtLength((nguoc ? 1 - e : e) * L);
+        c.setAttribute("cx", q.x.toFixed(1)); c.setAttribute("cy", q.y.toFixed(1));
+        c.setAttribute("opacity", k ? (.65 * (1 - k / N)).toFixed(2) : "1");
+      });
+      if(u < 1 + N * tre) requestAnimationFrame(b); else { g.remove(); xong(); }
+    })(t0);
+  });
+}
+/* Sóng lan khi root lệch */
+function xungSong(svg, cx, cy, mau = "var(--alarm)", rMax = 70, T = 1000){
+  return new Promise(xong => {
+    const c = document.createElementNS(NSVG, "circle");
+    c.setAttribute("class", "song-xung"); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("stroke", mau);
+    svg.appendChild(c);
+    const t0 = performance.now();
+    (function b(t){
+      const u = Math.min(1, (t - t0) / T), e = 1 - Math.pow(1 - u, 3);
+      c.setAttribute("r", (6 + (rMax - 6) * e).toFixed(1)); c.setAttribute("opacity", (1 - u).toFixed(2));
+      if(u < 1) requestAnimationFrame(b); else { c.remove(); xong(); }
+    })(t0);
+  });
+}
+function vetCanh(f, id, mau, nguoc, T){
+  const svg = svgCua(f), e = svg && svg.querySelector(`.ed[data-e="${id}"]`);
+  return e ? vetSang(svg, e.getAttribute("d"), mau, T || 650, nguoc) : Promise.resolve();
+}
+function datPhu(f, n, chu, lop){
+  const t = svgCua(f)?.querySelector(`.nd[data-n="${n}"] .ns`);
+  if(t){ t.textContent = chu; t.setAttribute("class", "ns" + (lop ? " " + lop : "")); }
+}
+function lopNut(f, n, lop, ms = 1800){
+  const nd = svgCua(f)?.querySelector(`.nd[data-n="${n}"]`); if(!nd) return;
+  nd.classList.remove(lop); void nd.getBoundingClientRect(); nd.classList.add(lop);
+  setTimeout(() => nd.classList.remove(lop), ms);
+}
+const dsViTri = (a) => (a || []).map(i => "#" + i).join(", ");
+
+/* Chọn hiệu ứng cho từng bước */
+async function hieuUngBuoc(f, s, du, tab){
+  const t = s.tieu_de || "", xau = s.tt === "bad", doc = /^(Đọc|Chỉ đọc|Truy vấn)/.test(t);
+  du = du || {};
+  if(s.tp === "iot") return du._ban_ghi ? phatCamBien(f, du._ban_ghi) : null;
+  if(s.tp === "atk" && t.startsWith("Bên thứ ba gửi giao dịch ghi đè")){
+    lopNut(f, "atk", "rung", 700);
+    return vetSang(svgCua(f), "M855 84 L855 112", "alarm", 480);
+  }
+  if(s.tp === "atk"){
+    lopNut(f, "atk", "rung", 700);
+    await vetCanh(f, "atk-kho", "alarm", false, 560);
+    lopNut(f, "kho", "chop", 1100);
+    datPhu(f, "kho", tab === 1 && du.vi_tri != null ? `bản ghi #${du.vi_tri} vừa bị sửa` : du.ma ? `${du.ma} bị can thiệp` : "tệp vừa bị sửa", "alarm");
+    return;
+  }
+  if(s.tp === "gw"){
+    const nLa = (du.cay && du.cay[0].length) || du.so_la || du.so_ban_ghi || 16;
+    if(t.startsWith("Băm từng bản ghi")) return datPhu(f, "gw", `${nLa} hash lá SHA-256`, "sig");
+    if(t.startsWith("Dựng cây")) return datPhu(f, "gw", `Merkle Root ${rut(du.root, 8)}`, "sig");
+    if(t.startsWith("Băm lại")) return datPhu(f, "gw", `root tính lại ${rut(du.root_hien_tai, 8)}`, "sig");
+    if(t.startsWith("So sánh")){
+      datPhu(f, "gw", xau ? "≠ root trên blockchain" : "= root trên blockchain", xau ? "alarm" : "sig");
+      if(xau){ const svg = svgCua(f); await xungSong(svg, 335, 145, "var(--alarm)", 90, 900); }
+      return;
+    }
+    if(t.startsWith("Truy vết")) return datPhu(f, "gw", `lệch tại ${dsViTri(du.vi_tri_sai)}`, "alarm");
+    if(t.startsWith("Băm bản ghi")) return datPhu(f, "gw", `hash lá #${du.vi_tri}`, "sig");
+    if(t.startsWith("Ghép lần lượt")) return datPhu(f, "gw", `${(du.cac_buoc || []).length} bước băm lên root`, "sig");
+    return;
+  }
+  if(s.tp === "kho"){
+    if(s.canh) await vetCanh(f, s.canh, "sig", s.canh === "gw-kho" && doc, 600);
+    if(s.tt === "warn"){ lopNut(f, "kho", "chop", 1100); return; }
+    if(t.startsWith("Lưu dữ liệu gốc")) datPhu(f, "kho", `đã lưu ${du.so_ban_ghi || 16} bản ghi gốc`, "sig");
+    return;
+  }
+  if(s.tp === "bc" && t.startsWith("Chaincode từ chối")){
+    const svg = svgCua(f);
+    xungSong(svg, 855, 145, "var(--seal)", 86, 900); lopNut(f, "bc", "niem-phong");
+    await vetSang(svg, "M855 112 L855 84", "alarm", 460);
+    return datPhu(f, "bc", "từ chối ghi đè", "seal");
+  }
+  if(s.tp === "bc" && t.startsWith("Đọc lại Merkle Root")){
+    lopNut(f, "bc", "niem-phong"); datPhu(f, "bc", xau ? "root đã bị đổi!" : "root vẫn nguyên vẹn", xau ? "alarm" : "seal");
+    return sleep(350);
+  }
+  if(s.tp === "bc"){
+    if(xau){ if(s.canh) await vetCanh(f, s.canh, "alarm", true, 600); return; }
+    if(t.startsWith("Ghi Merkle Root")){
+      await vetCanh(f, "gw-bc", "sig", false, 820);
+      SO_ROOT += 1; lopNut(f, "bc", "niem-phong"); datPhu(f, "bc", `đã niêm phong · ${SO_ROOT} root`, "seal");
+      return;
+    }
+    if(t.startsWith("Neo 2 root")){
+      await Promise.all([vetCanh(f, "lv-bc", "sig", false, 760), sleep(180).then(() => vetCanh(f, "lv-bc", "sig", false, 760))]);
+      SO_ROOT += 2; lopNut(f, "bc", "niem-phong"); datPhu(f, "bc", `đã niêm phong · ${SO_ROOT} root`, "seal");
+      return;
+    }
+    // đọc: ánh sáng vàng đi từ sổ cái về
+    if(s.canh) await vetCanh(f, s.canh, "seal", true, 760);
+    else lopNut(f, "bc", "niem-phong");
+    datPhu(f, "bc", t.startsWith("Truy vấn") ? `${du.so_luong_ban_ghi ?? SO_ROOT} root trên sổ cái` : "đã đọc root niêm phong", "seal");
+    return;
+  }
+  if(s.tp === "lv"){
+    const m = t.match(/EVT-[0-9A-Za-z]+/);
+    if(s.canh === "gw-lv") await vetCanh(f, "gw-lv", xau ? "alarm" : "sig", false, 620);
+    if(t.startsWith("Ghi sự kiện") && m && !xau) return datPhu(f, "lv", `đã ghi ${m[0]}`, "sig");
+    if(t.startsWith("Sparse Merkle Tree truy vết") && du.dem)
+      return datPhu(f, "lv", `${du.dem["SỬA"]} sửa · ${du.dem["XÓA"]} xóa · ${du.dem["CHÈN"]} chèn`, "alarm");
+    if(t.startsWith("Sparse Merkle Tree:")) return datPhu(f, "lv", xau ? "root SMT ≠ blockchain" : "root SMT khớp blockchain", xau ? "alarm" : "sig");
+    if(xau) return datPhu(f, "lv", "phát hiện can thiệp", "alarm");
+  }
+}
+
+/* Vị trí 4 cảm biến phía trên khối IoT */
+const CB_XY = [[40, 50], [85, 50], [130, 50], [175, 50]];
+function veCamBien(){
+  return `<text class="cb-cap" x="192" y="54">4 cảm biến</text>` + CB_XY.map(([x, y], i) => `<g class="cb" data-cb="${i}"><title>sensor-0${i}</title><line class="day" x1="${x}" y1="${y + 6}" x2="${x}" y2="112"/>`
+    + `<circle class="song" cx="${x}" cy="${y}" r="4" style="animation-delay:${i * .4}s"/><circle class="loi" cx="${x}" cy="${y}" r="3.4"/>`
+    + `<text class="cbv" x="${x}" y="${y - 12}"></text></g>`).join("");
+}
+/* Phát lại lô vừa thu thập trên sơ đồ */
+async function phatCamBien(f, banGhi){
+  const svg = svgCua(f); if(!svg || !banGhi || !banGhi.length) return;
+  const tong = banGhi.length;
+  const ds = banGhi.map((b, k) => ({k, x: b.du_lieu || {}})).sort((p, q) => ((p.x.seq ?? 0) - (q.x.seq ?? 0)) || (p.k - q.k));
+  let den = 0;
+  await Promise.all(ds.map((r, thuTu) => sleep(thuTu * 115).then(async () => {
+    const cb = (parseInt(String(r.x.sensor_id || "").replace(/\D/g, ""), 10) || 0) % 4;
+    const g = svg.querySelector(`.cb[data-cb="${cb}"]`), [sx, sy] = CB_XY[cb];
+    if(g){
+      g.querySelector(".cbv").textContent = r.x.temperature != null ? soVN(Number(r.x.temperature).toFixed(1)) + "°" : "";
+      g.classList.remove("phat"); void g.getBoundingClientRect(); g.classList.add("phat");
+      clearTimeout(g._tat); g._tat = setTimeout(() => g.classList.remove("phat"), 950);
+    }
+    await vetSang(svg, `M${sx} ${sy} L${sx} 112`, "sig", 380);
+    await vetSang(svg, "M190 145 L246 145", "sig", 260);
+    den++; datPhu(f, "gw", `nhận ${den}/${tong} bản ghi`, "sig");
+  })));
+}
+function dungFlow(tab){
+  $("flow-" + tab).innerHTML = `<div class="flow-head"><span class="lbl">Luồng hoạt động</span><span class="flow-title">Chưa có thao tác</span></div>`
+    + `<div class="diagram">${veSoDo()}</div><ol class="steps"></ol>`;
+}
+function resetFlow(f){
+  f.querySelectorAll(".nd").forEach(n => {
+    n.classList.remove("active","done","bad","warn");
+    const t = n.querySelector(".ns"); if(t && NODES[n.dataset.n]){ t.textContent = NODES[n.dataset.n].s; t.setAttribute("class", "ns"); }
+  });
+  f.querySelectorAll(".ed").forEach(e => e.classList.remove("active","done","bad"));
+  const svg = f.querySelector(".diagram svg"); if(svg) svg.classList.remove("dang-do");
+}
+function batDauFlow(tab, tieuDe, doCamBien){
+  const f = $("flow-" + tab);
+  f._token = (f._token || 0) + 1;
+  resetFlow(f);
+  if(doCamBien){ const svg = f.querySelector(".diagram svg"); if(svg) svg.classList.add("dang-do"); }
+  f.querySelector(".flow-title").textContent = tieuDe;
+  f.querySelector(".steps").innerHTML = `<li style="display:block"><span class="wait"><span class="spin"></span>Đang chạy trên hệ thống thật… (ghi lên blockchain mất vài giây vì phải chờ giao dịch được commit)</span></li>`;
+}
+async function chayFlow(tab, tieuDe, steps, du){
+  const f = $("flow-" + tab);
+  const token = f._token;
+  resetFlow(f);
+  f.querySelector(".flow-title").textContent = tieuDe;
+  const ol = f.querySelector(".steps"); ol.innerHTML = "";
+  const svgF = svgCua(f); if(svgF) svgF.classList.add("dang-chay");   // làm mờ các khối chưa tham gia
+  let truoc = null;
+  for(let i = 0; i < (steps || []).length; i++){
+    if(f._token !== token) return;
+    const s = steps[i];
+    if(truoc){
+      const n = f.querySelector(`.nd[data-n="${truoc}"]`);
+      if(n && n.classList.contains("active")){ n.classList.remove("active"); n.classList.add("done"); }
+    }
+    f.querySelectorAll(".ed.active").forEach(e => { e.classList.remove("active"); e.classList.add("done"); });
+    const nd = f.querySelector(`.nd[data-n="${s.tp}"]`);
+    if(nd){ nd.classList.remove("done","active"); nd.classList.add(s.tt === "bad" ? "bad" : s.tt === "warn" ? "warn" : "active"); }
+    if(s.canh){
+      const ed = f.querySelector(`.ed[data-e="${s.canh}"]`);
+      if(ed){ ed.classList.remove("done"); ed.classList.add(s.tt === "bad" ? "bad" : "active"); }
+    }
+    const li = document.createElement("li");
+    li.className = s.tt || "ok";
+    li.innerHTML = `<span class="no">${i+1}</span><div><span class="chip">${esc(TEN_TP[s.tp] || s.tp)}</span><b>${esc(s.tieu_de)}</b>`
+      + (s.chi_tiet ? `<div class="d">${esc(s.chi_tiet)}</div>` : "") + `</div><span class="ms">${s.ms != null ? s.ms + " ms" : ""}</span>`;
+    ol.appendChild(li);
+    truoc = s.tp;
+    try { await hieuUngBuoc(f, s, du, tab); } catch(e){ console.warn("hiệu ứng", e); }
+    await sleep(REDUCED ? 0 : 300);
+  }
+  if(svgF && f._token === token) svgF.classList.remove("dang-chay");
+  const tong = (steps||[]).reduce((a, s) => a + (s.ms || 0), 0);
+  const chain = (steps||[]).filter(s => s.tp === "bc").reduce((a, s) => a + (s.ms || 0), 0);
+  if(tong > 0 && (steps||[]).length > 1){
+    const li = document.createElement("li"); li.style.display = "block";
+    li.innerHTML = `<span class="tong">Tổng thời gian đo được: <b>${tong.toFixed(1)} ms</b>`
+      + (chain > 0 && tong - chain >= 0.05 ? ` — trong đó giao tiếp blockchain ${chain.toFixed(1)} ms (${(chain / tong * 100).toFixed(0)}%), phần tính toán Merkle chỉ ${(tong - chain).toFixed(1)} ms` : "") + `</span>`;
+    ol.appendChild(li);
+  }
+}
+async function thucHien(tab, tieuDe, goiApi, veKetQua, doCamBien){
+  khoaNut(true);
+  TIA_TOKEN++;
+  batDauFlow(tab, tieuDe, doCamBien);
+  const d = await goiApi();
+  await chayFlow(tab, tieuDe, d.luong || [], d);
+  try { veKetQua(d); } finally { khoaNut(false); }
+  if(tab === 1) kiemTraFabric();
+}
+function loi(outId, d){
+  $(outId).innerHTML = hopTT("bad", esc(d.error || "Có lỗi xảy ra")) + (d.log ? `<pre class="log">${esc(d.log)}</pre>` : "");
+}
+
+/* Cây Merkle (SVG) */
+let CAY = null;
+let TIA_TOKEN = 0;
+
+function veCay(goc, ht, o = {}){
+  const L0 = ht[0].length, D = ht.length, w = 48, h = 22, gapY = 52, pad = 34;
+  const W = Math.max(560, L0 * 54 + pad * 2), H = D * gapY + 34;
+  const pos = [ht[0].map((_, i) => L0 === 1 ? W / 2 : pad + w / 2 + i * ((W - 2 * pad - w) / (L0 - 1)))];
+  for(let L = 1; L < D; L++) pos[L] = ht[L].map((_, i) => { const a = pos[L-1][2*i], b = pos[L-1][2*i+1]; return b === undefined ? a : (a + b) / 2; });
+  const y = (L) => H - 34 - L * gapY;
+  const thayDoi = (L, i) => !!(goc && goc[L] && goc[L][i] !== undefined && goc[L][i] !== ht[L][i]);
+  const path = new Set(o.path || []), sib = new Set(o.sib || []);
+  // o.moc: cây mọc từ lá lên root
+  const moc = (L) => o.moc ? ` style="animation-delay:${(L * .22).toFixed(2)}s"` : "", mc = o.moc ? " moc" : "";
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.min(W, 640)}px;height:auto">`;
+  for(let L = 1; L < D; L++) ht[L].forEach((_, i) => {
+    for(const c of [2*i, 2*i+1]) if(c < ht[L-1].length){
+      const cls = path.has(`${L-1}:${c}`) && path.has(`${L}:${i}`) ? "path" : thayDoi(L-1, c) ? "chg" : "";
+      s += `<line class="tl ${cls}${mc}" data-l="${L-1}"${moc(L - .5)} x1="${pos[L-1][c]}" y1="${y(L-1) - h/2}" x2="${pos[L][i]}" y2="${y(L) + h/2}"/>`;
+    }
+  });
+  for(let L = 0; L < D; L++) ht[L].forEach((hx, i) => {
+    const goc_ = L === D - 1, ww = goc_ ? 92 : w;
+    const cls = ["tn", goc_ ? "root" : "", L === 0 ? "leaf" : "", thayDoi(L, i) ? "chg" : "",
+                 path.has(`${L}:${i}`) ? "path" : "", sib.has(`${L}:${i}`) ? "sib" : "", (L === 0 && o.chon === i) ? "sel" : "", mc.trim()].join(" ");
+    const tip = L === 0 ? `<title>Bản ghi #${i} — bấm để kiểm tra bằng Merkle Proof</title>` : `<title>Tầng ${L}, nút ${i}: ${hx}…</title>`;
+    s += `<g class="${cls}" data-l="${L}" ${L === 0 ? `data-la="${i}"` : ""}${moc(L)}>${tip}<rect x="${pos[L][i] - ww/2}" y="${y(L) - h/2}" width="${ww}" height="${h}" rx="5"/>`
+       + `<text x="${pos[L][i]}" y="${y(L) + 3.5}">${esc(hx.slice(0, goc_ ? 10 : 6))}</text></g>`;
+    if(L === 0) s += `<text class="ti" x="${pos[0][i]}" y="${y(0) + h/2 + 13}">#${i}</text>`;
+  });
+  s += `<text class="tr${mc}"${moc(D)} x="${pos[D-1][0]}" y="${y(D-1) - h/2 - 7}">Merkle Root</text></svg>`;
+  return `<div class="tree-wrap${o.lop ? " " + o.lop : ""}">${s}</div>`;
+}
+
+async function tiaSet(khung, d, hl){
+  const tok = TIA_TOKEN, tw = khung.querySelector(".tree-wrap"), cap = khung.querySelector(".tia-cap");
+  if(!tw || !cap) return;
+  const svg = tw.querySelector("svg"), D = d.cay_hien_tai.length, sai = new Set(d.vi_tri_sai || []);
+  const nChg = svg.querySelectorAll(".tn.chg").length, nTong = svg.querySelectorAll(".tn").length;
+  const dung = () => tok !== TIA_TOKEN || !document.body.contains(khung);
+  cap.innerHTML = "Dựng lại cây từ dữ liệu hiện tại, so từng nút với cây lúc đăng ký…";
+  await sleep(600);
+  for(let L = 0; L < D; L++){
+    if(dung()) return;
+    svg.querySelectorAll(`.tn.chg[data-l="${L}"]`).forEach(e => e.classList.add("lo"));
+    const canh = [...svg.querySelectorAll(`.tl.chg[data-l="${L}"]`)];
+    await Promise.all(canh.map(e => vetSang(svg, `M${e.getAttribute("x1")} ${e.getAttribute("y1")} L${e.getAttribute("x2")} ${e.getAttribute("y2")}`, "alarm", 420)
+      .then(() => e.classList.add("lo"))));
+    if(!canh.length) await sleep(200);
+  }
+  if(dung()) return;
+  const root = svg.querySelector(".tn.root");
+  if(root){
+    root.classList.add("nhay");
+    const r = root.querySelector("rect"), x = +r.getAttribute("x") + +r.getAttribute("width") / 2, y = +r.getAttribute("y") + +r.getAttribute("height") / 2;
+    xungSong(svg, x, y, "var(--alarm)", 80, 1100);
+  }
+  cap.innerHTML = `Root tính lại <b>≠</b> root trên blockchain — thay đổi đã lan dây chuyền qua <b>${nChg}/${nTong} nút</b> của cây.`;
+  await sleep(1400);
+  if(dung()) return;
+  // tia quét qua hàng lá
+  cap.innerHTML = `Truy vết: kiểm tra Merkle Proof của từng lá với root trên blockchain (mỗi lá ${D - 1} bước băm)…`;
+  const la = [...svg.querySelectorAll(".tn.leaf")].map(g => {
+    const r = g.querySelector("rect");
+    return {g, i: +g.dataset.la, x: +r.getAttribute("x") + +r.getAttribute("width") / 2, y: +r.getAttribute("y"), h: +r.getAttribute("height")};
+  });
+  if(la.length){
+    const x0 = la[0].x - 40, x1 = la[la.length - 1].x + 40, y0 = la[0].y - 46, h = la[0].h + 64;
+    const tia = document.createElementNS(NSVG, "rect");
+    tia.setAttribute("width", "34"); tia.setAttribute("height", h); tia.setAttribute("y", y0); tia.setAttribute("fill", "url(#quet-grad)"); tia.setAttribute("class", "tia-quet");
+    svg.appendChild(tia);
+    const daQua = new Set(), T = 2000, t0 = performance.now();
+    await new Promise(xong => (function b(t){
+      if(dung()){ tia.remove(); return xong(); }
+      const u = Math.min(1, (t - t0) / T), cx = x0 + (x1 - x0) * u;
+      tia.setAttribute("x", (cx - 17).toFixed(1));
+      for(const l of la) if(!daQua.has(l.i) && cx >= l.x){
+        daQua.add(l.i);
+        l.g.classList.add(sai.has(l.i) ? "quet-bad" : "quet-ok");
+        if(!sai.has(l.i)) setTimeout(() => l.g.classList.remove("quet-ok"), 650);
+      }
+      if(u < 1) requestAnimationFrame(b); else { tia.remove(); xong(); }
+    })(t0));
+  }
+  await sleep(700);
+  if(dung()) return;
+  tw.outerHTML = veCay(d.cay_goc, d.cay_hien_tai, hl);
+  cap.innerHTML = `Quét ${d.so_la} lá × ${D - 1} bước → lệch tại <b>${dsViTri([...sai])}</b>. Thay đổi ở ${sai.size} lá kéo theo ${nChg}/${nTong} nút đổi hash — chỉ cần 1 phép so root để biết có sai, và ${D - 1} bước mỗi lá để biết sai ở đâu.`;
+}
+function chuThich(coThayDoi, coProof){
+  return `<div class="legend">`
+    + (coThayDoi ? `<span><i class="lg-chg"></i>Nút có hash khác lúc đăng ký</span>` : "")
+    + (coProof ? `<span><i class="lg-path"></i>Đường đi từ lá lên root</span><span><i class="lg-sib"></i>Hash anh em dùng trong Merkle Proof</span>` : "")
+    + `</div>`;
+}
+function proofHighlight(p){
+  const path = [], sib = [];
+  let idx = p.vi_tri;
+  path.push(`0:${idx}`);
+  p.cac_buoc.forEach((b, L) => {
+    const nCungTang = CAY && CAY.ht[L] ? CAY.ht[L].length : Infinity;
+    sib.push(`${L}:${Math.min(b.vi_tri_anh_em, nCungTang - 1)}`);
+    idx = Math.floor(idx / 2); path.push(`${L+1}:${idx}`);
+  });
+  return {path, sib, chon: p.vi_tri};
+}
+document.addEventListener("click", (e) => {
+  const g = e.target.closest && e.target.closest("[data-la]");
+  if(g) kiemTraProof(parseInt(g.dataset.la));
+});
+
+function bangProof(p){
+  const n = p.so_la, k = p.cac_buoc.length;
+  let rows = `<tr><td>Lá</td><td class="mono" colspan="2">SHA-256(bản ghi #${p.vi_tri} hiện tại)</td><td class="mono">${esc(rut(p.hash_la_hien_tai, 16))}</td></tr>`;
+  p.cac_buoc.forEach((b, i) => {
+    rows += `<tr><td>Tầng ${i}→${i+1}</td><td class="mono">${esc(rut(b.hash_dang_xet, 12))}</td>`
+         + `<td class="mono"><span class="tag warn">${b.anh_em_ben}</span> ${esc(rut(b.hash_anh_em, 12))}</td><td class="mono">${esc(rut(b.ket_qua, 16))}</td></tr>`;
+  });
+  const lech = p.hash_la_hien_tai !== p.hash_la_luc_dang_ky;
+  return `<div class="card"><div class="card-h">Merkle Proof cho bản ghi #${p.vi_tri} <span class="m">— chỉ cần bản ghi này + ${k} hash anh em (log₂${n}), không cần ${n-1} bản ghi còn lại</span></div><div class="card-b">`
+    + `<div class="tbl-wrap"><table class="data"><thead><tr><th>Bước</th><th>Hash đang xét</th><th>Ghép với hash anh em</th><th>SHA-256(trái ‖ phải)</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + `<div class="proof-end ${p.hop_le ? "ok" : "bad"}">Root tính được <b class="mono">${esc(rut(p.root_tinh_duoc, 16))}</b> ${p.hop_le ? "=" : "≠"} root trên blockchain <b class="mono">${esc(rut(p.root_tren_chain, 16))}</b> → `
+    + (p.hop_le ? `bản ghi #${p.vi_tri} toàn vẹn.` : `bản ghi #${p.vi_tri} đã bị thay đổi.`) + `</div>`
+    + (lech ? `<div class="cap">Hash lá lúc đăng ký <span class="mono">${esc(rut(p.hash_la_luc_dang_ky, 16))}</span> → hiện tại <span class="mono">${esc(rut(p.hash_la_hien_tai, 16))}</span>: chỉ cần đổi 1 ký tự, hash thay đổi hoàn toàn (hiệu ứng tuyết lở của SHA-256).</div>` : "")
+    + `</div></div>`;
+}
+function soSanhRoot(trai, nhanTrai, phai, nhanPhai){
+  const khop = trai === phai;
+  return `<div class="cmp ${khop ? "" : "bad"}"><div class="cmp-box"><span>${nhanTrai}</span><code>${esc(trai || "—")}</code></div>`
+    + `<div class="cmp-op ${khop ? "ok" : "bad"}">${khop ? "=" : "≠"}</div><div class="cmp-box"><span>${nhanPhai}</span><code>${esc(phai || "—")}</code></div></div>`;
+}
+/* 2 con dấu vân tay ở cuối kết quả */
+function theConDau(chain, hienTai){
+  const khop = chain === hienTai, n = soBitKhac(chain, hienTai);
+  return `<div class="card"><div class="card-h">Đối chiếu con dấu vân tay <span class="m">— mỗi con dấu vẽ thẳng từ các bit của Merkle Root</span></div><div class="card-b">`
+    + `<div class="dau-doi"><figure>${conDau(chain, "seal", 116)}<figcaption>Con dấu đã đóng trên blockchain<br><span class="mono">${esc(rut(chain, 12))}</span></figcaption></figure>`
+    + `<div class="op ${khop ? "ok" : "bad"}">${khop ? "=" : "≠"}</div>`
+    + `<figure>${conDau(hienTai, khop ? "ok" : "bad", 116)}<figcaption>Con dấu tính lại từ dữ liệu hiện tại<br><span class="mono">${esc(rut(hienTai, 12))}</span></figcaption></figure></div>`
+    + `<div class="cap" style="text-align:center">${khop
+        ? "Hai con dấu trùng khớp tuyệt đối — từng vạch, từng ô đều giống nhau vì 256 bit của 2 root giống nhau."
+        : `Hai con dấu khác hẳn nhau vì 2 root lệch <b>${n}/256 bit</b>.`}</div></div></div>`;
+}
+function moTaBanGhi(chuoi){
+  try { const d = JSON.parse(chuoi);
+    return `${esc(d.sensor_id)}, lần đo ${esc(d.seq)}, nhiệt độ <b>${esc(d.temperature)}</b> °C, độ ẩm ${esc(d.humidity)} %, ${esc(gio(d.timestamp))}`;
+  } catch(e){ return esc(chuoi); }
+}
+
+/* 01. Dữ liệu */
+function thuThap(){
+  const coDinh = $("co-dinh").checked;
+  const goi = async () => {
+    const d = await api("/api/du-lieu/thu-thap", {co_dinh: coDinh});
+    if(d.ok){ const x = await api("/api/du-lieu/xem"); if(x.ok && x.record_id === d.record_id) d._ban_ghi = x.ban_ghi; }  // số đo để phát lại trên sơ đồ
+    return d;
+  };
+  thucHien(1, "Thu thập dữ liệu và đăng ký Merkle Root", goi, (d) => {
+    if(!d.ok) return loi("out-1", d);
+    CAY = {goc: null, ht: d.cay};
+    $("out-1").innerHTML = hopTT("ok", `Đã đăng ký ${d.so_ban_ghi} bản ghi — Merkle Root đã nằm trên blockchain`)
+      + `<div class="card"><div class="card-h">Cây Merkle vừa dựng <span class="m">— ${d.cay.map(t => t.length).join(" → ")} nút, mỗi nút cha = SHA-256(con trái ‖ con phải)</span></div><div class="card-b">`
+      + veCay(null, d.cay, {moc: true}) + chuThich(false, false)
+      + `<div class="cap">Mã lô <b class="mono">${esc(d.record_id)}</b> · Merkle Root <span class="mono">${esc(d.root)}</span>`
+      + (d.su_kien ? ` · đã ghi sự kiện <b>${esc(d.su_kien.ma)}</b> vào chuỗi lưu vết` : "") + `</div></div></div>`
+      + `<div class="card"><div class="card-h">Con dấu của Merkle Root <span class="m">— vẽ thẳng từ 76 bit đầu của root vừa ghi lên blockchain</span></div><div class="card-b"><div class="dau">`
+      + conDau(d.root, "seal", 104)
+      + `<div class="cap" style="margin:0">Đây là “dấu vân tay” của cả ${d.so_ban_ghi} bản ghi: vòng ngoài là 48 bit đầu (có vạch = bit 1), lõi đối xứng là 28 bit kế tiếp. `
+      + `Sửa bất kỳ bản ghi nào, dù chỉ 1 ký tự, root sẽ đổi khoảng một nửa số bit và con dấu tính lại sẽ <b>khác hẳn</b> con dấu này.</div></div></div></div>`;
+  }, true);
+}
+
+function xemDuLieu(){
+  thucHien(1, "Xem dữ liệu đang có trong kho", () => api("/api/du-lieu/xem"), (d) => {
+    if(!d.ok) return loi("out-1", d);
+    let rows = "";
+    for(const b of d.ban_ghi){
+      const x = b.du_lieu;
+      rows += x ? `<tr><td>#${b.vi_tri}</td><td>${esc(x.sensor_id)}</td><td>${esc(x.seq)}</td><td><b>${esc(x.temperature)}</b></td><td>${esc(x.humidity ?? "—")}</td><td class="mono">${esc(gio(x.timestamp))}</td><td class="mono">${esc(rut(b.hash_la, 12))}</td></tr>`
+                : `<tr class="warn"><td>#${b.vi_tri}</td><td colspan="5">${esc(b.tho)}</td><td class="mono">${esc(rut(b.hash_la, 12))}</td></tr>`;
+    }
+    $("out-1").innerHTML = hopTT("", `${d.so_ban_ghi} bản ghi trong lô ${esc(d.record_id)}`)
+      + `<div class="card"><div class="tbl-wrap"><table class="data">...${rows}</tbody></table></div></div>`;
+  });
+}
+
+function suaDuLieu(){
+  const viTri = $("sua-vi-tri").value.trim(), giaTri = $("sua-gia-tri").value.trim();
+  if(viTri === "" || giaTri === ""){ alert("Nhập vị trí (0–15) và giá trị mới"); return; }
+  thucHien(1, "Bên thứ ba sửa dữ liệu trong kho", () => api("/api/du-lieu/sua", {vi_tri: viTri, gia_tri_moi: giaTri}), (d) => {
+    if(!d.ok) return loi("out-1", d);
+    // băm SHA-256 bản ghi trước và sau
+    const truoc = String(d.truoc), sau = String(d.sau);
+    const bt = new TextEncoder().encode(truoc), bs = new TextEncoder().encode(sau);
+    let kyTu = null;
+    if(truoc.length === sau.length){ kyTu = 0; for(let i = 0; i < truoc.length; i++) if(truoc[i] !== sau[i]) kyTu++; }
+    const moTa = kyTu !== null ? `Đổi <b>${kyTu} ký tự</b> trong ${bt.length} byte của bản ghi #${d.vi_tri}` : `Thay toàn bộ nội dung bản ghi #${d.vi_tri} (${bt.length} → ${bs.length} byte)`;
+    const tl = luoiTuyetLo(sha256Hex(bt), sha256Hex(bs), moTa);
+    $("out-1").innerHTML = hopTT("warn", `Bản ghi #${d.vi_tri} đã bị sửa — hệ thống chưa hề được báo`)
+      + `<div class="card"><div class="card-b"><table class="data kv"><tbody>`
+      + `<tr><td>Thao tác</td><td>${esc(d.mo_ta)}</td></tr><tr><td>Trước</td><td>${moTaBanGhi(d.truoc)}</td></tr><tr><td>Sau</td><td>${moTaBanGhi(d.sau)}</td></tr>`
+      + `</tbody></table></div></div><div class="cap">Bấm <b>3 · Xác minh toàn vẹn</b> để xem hệ thống tự phát hiện ra hay không.</div>`
+      + `<div class="card" style="margin-top:14px"><div class="card-h">Hash lá của bản ghi #${d.vi_tri} trước và sau khi sửa <span class="m">— 256 vạch = 256 bit của SHA-256, trình duyệt tự băm</span></div><div class="card-b">${tl.html}</div></div>`;
+    tl.chay();
+  });
+}
+
+function xacMinh(){
+  thucHien(1, "Xác minh toàn vẹn lô dữ liệu", () => api("/api/du-lieu/xac-minh"), (d) => {
+    if(!d.ok) return loi("out-1", d);
+    CAY = {goc: d.cay_goc, ht: d.cay_hien_tai};
+    const hl = d.proof ? proofHighlight(d.proof) : {};
+    let html = d.hop_le ? hopTT("ok", `Dữ liệu toàn vẹn — ${d.so_la} bản ghi khớp với Merkle Root trên blockchain`)
+                        : hopTT("bad", `Phát hiện dữ liệu bị thay đổi tại vị trí ${d.vi_tri_sai.map(i => "#" + i).join(", ") || "(không xác định)"}`);
+    html += soSanhRoot(d.root_tren_chain, "Merkle Root trên blockchain (lúc đăng ký)", d.root_hien_tai, "Merkle Root tính lại từ dữ liệu hiện tại");
+    // có lá bị sửa thì cho tia sét chạy
+    const tia = !d.hop_le && d.cay_goc && (d.vi_tri_sai || []).length > 0;
+    html += `<div class="card"><div class="card-h">Cây Merkle dựng lại từ dữ liệu hiện tại <span class="m">— ${d.hop_le ? "không có nút nào khác lúc đăng ký" : "thay đổi ở 1 lá lan lên tới tận root"}</span></div><div class="card-b" id="khung-tia">`
+          + (tia ? veCay(d.cay_goc, d.cay_hien_tai, {lop: "cho"}) : veCay(d.cay_goc, d.cay_hien_tai, hl))
+          + chuThich(!d.hop_le, !!d.proof) + (tia ? `<div class="tia-cap"></div>` : "") + `</div></div>`;
+    if(d.bien_ban){
+      const b = d.bien_ban;
+      let rows = "";
+      for(const c of b.chi_tiet){
+        rows += `<tr><td>Bản ghi #${c.vi_tri}</td><td>${c.noi_dung_hien_tai ? moTaBanGhi(c.noi_dung_hien_tai) : "(mất)"}<div class="cap mono">hash lá lúc đăng ký ${esc(rut(c.hash_la_dang_ky, 14))} → hiện tại ${esc(rut(c.hash_la_hien_tai, 14))}</div></td></tr>`;
+      }
+      html += `<div class="card"><div class="card-h">Kết quả truy vết <span class="m">— đã xảy ra chuyện gì, ở đâu, khi nào</span></div><div class="card-b"><table class="data kv"><tbody>`
+        + `<tr><td>Chuyện gì</td><td>Nội dung bản ghi khác với lúc đăng ký (hash lá không khớp)</td></tr>`
+        + rows
+        + `<tr><td>Khi nào</td><td>Trong khoảng <b>${esc(gio(b.khoang_thoi_gian[0]))}</b> (lần cuối xác nhận toàn vẹn) đến <b>${esc(gio(b.khoang_thoi_gian[1]))}</b> (lúc phát hiện)</td></tr>`
+        + `<tr><td>Giờ ghi tệp theo hệ điều hành</td><td>${esc(gio(b.mtime))} <span class="tag n">chỉ tham khảo — có thể bị làm giả</span></td></tr>`
+        + `<tr><td>Lưu vết</td><td>${d.su_kien ? `Đã ghi sự kiện <b>${esc(d.su_kien.ma)}</b> vào chuỗi lưu vết và ghi lên blockchain` : "—"}</td></tr>`
+        + `</tbody></table></div></div>`;
+    }
+    if(d.proof) html += bangProof(d.proof);
+    else html += `<div class="cap">Bấm vào 1 lá trong cây để xem Merkle Proof của bản ghi đó.</div>`;
+    html += theConDau(d.root_tren_chain, d.root_hien_tai);
+    $("out-1").innerHTML = html;
+    if(tia) tiaSet($("khung-tia"), d, hl);
+  });
+}
+
+function kiemTraProof(i){
+  if(Number.isNaN(i)){ alert("Nhập vị trí bản ghi (số)"); return; }
+  moTab(1);
+  thucHien(1, `Kiểm tra riêng bản ghi #${i} bằng Merkle Proof`, () => api(`/api/du-lieu/proof?vi_tri=${i}`), (d) => {
+    if(!d.ok) return loi("out-1", d);
+    CAY = {goc: d.cay_goc, ht: d.cay_goc};
+    const tinh = d.cay_goc.map(t => t.slice());
+    let idx = i;
+    tinh[0][i] = d.hash_la_hien_tai.slice(0, 8);
+    d.cac_buoc.forEach((b, L) => { idx = Math.floor(idx / 2); tinh[L + 1][idx] = b.ket_qua.slice(0, 8); });
+    $("out-1").innerHTML = (d.hop_le ? hopTT("ok", `Bản ghi #${i} toàn vẹn`) : hopTT("bad", `Bản ghi #${i} đã bị thay đổi`))
+      + `<div class="card"><div class="card-h">Đường đi Merkle Proof của bản ghi #${i} <span class="m">— hash anh em (viền vàng) lấy từ cây lúc đăng ký; các nút trên đường đi là giá trị tính lại</span></div><div class="card-b">`
+      + veCay(d.cay_goc, tinh, proofHighlight(d)) + chuThich(!d.hop_le, true) + `</div></div>` + bangProof(d);
+  });
+}
+
+/* Chuỗi lưu vết */
+function tagKetQua(kq){
+  if(kq === "Toàn vẹn") return `<span class="tag ok">${esc(kq)}</span>`;
+  if(kq === "Phát hiện thay đổi") return `<span class="tag bad">${esc(kq)}</span>`;
+  return `<span class="tag n">${esc(kq)}</span>`;
+}
+function xemLuuVet(){
+  thucHien(2, "Xem chuỗi lưu vết", () => api("/api/luu-vet/xem"), (d) => {
+    if(!d.ok) return loi("out-2", d);
+    if(!d.su_kien.length){ $("out-2").innerHTML = (d.error ? hopTT("bad", esc(d.error)) : "") + `<div class="empty">Chưa có sự kiện nào — hãy thu thập / xác minh dữ liệu ở mục 01.</div>`; return; }
+    let rows = "";
+    for(const s of d.su_kien){
+      if(typeof s !== "object" || !s){ rows += `<tr class="warn"><td colspan="5">${esc(JSON.stringify(s))}</td></tr>`; continue; }
+      rows += `<tr><td class="mono"><b>${esc(s.ma)}</b></td><td class="mono">${esc(gio(s.thoi_diem))}</td><td>${esc(s.hanh_dong)}<div class="cap mono">${esc(s.lo_du_lieu)}</div></td><td>${tagKetQua(s.ket_qua)}</td><td>${esc(s.mo_ta)}</td></tr>`;
+    }
+    const tg = veDongThoiGian(mucDongThoiGian(d.su_kien.filter(x => x && typeof x === "object").map(x => ({ma: x.ma, ket_qua: x.ket_qua})), d.ma_da_neo, [], false), false);
+    $("out-2").innerHTML = (d.error ? hopTT("bad", esc(d.error)) : hopTT("", `${d.su_kien.length} sự kiện trong tệp · ${d.so_su_kien_da_neo} sự kiện đã neo trên blockchain`))
+      + theDongThoiGian(tg, false)
+      + `<div class="card"><div class="tbl-wrap"><table class="data"><thead><tr><th>Mã</th><th>Thời điểm</th><th>Hành động · lô dữ liệu</th><th>Kết quả</th><th>Mô tả</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
+      + `<div class="cap">Root Sparse Merkle Tree đang neo: <span class="mono">${esc(rut(d.root_da_neo, 24))}</span> (${esc(d.anchor_id || "—")})<br>`
+      + `Root Merkle Tree cổ điển đang neo: <span class="mono">${esc(rut(d.root_cd_da_neo, 24))}</span> (${esc(d.anchor_id_cd || "chưa neo")})</div>`;
+    chaySoiThoiGian(tg);
+  });
+}
+function suaLuuVet(hanhVi){
+  const ma = $("lv-ma").value.trim();
+  if(!ma){ alert("Nhập mã sự kiện cần sửa, xóa hoặc chèn"); return; }
+  const ten = {sua:"sửa", xoa:"xóa", chen:"chèn"}[hanhVi];
+  thucHien(2, `Bên thứ ba ${ten} sự kiện trong chuỗi lưu vết`, () => api("/api/luu-vet/sua", {hanh_vi: hanhVi, ma, noi_dung: $("lv-noi-dung").value}), (d) => {
+    if(!d.ok) return loi("out-2", d);
+    $("out-2").innerHTML = hopTT("warn", esc(d.mo_ta) + " — hệ thống chưa hề được báo")
+      + `<div class="cap">Bấm <b>2 · Kiểm tra toàn vẹn chuỗi lưu vết</b> để xem hệ thống có chỉ ra đúng sự kiện bị can thiệp không.</div>`;
+  });
+}
+function oRoot(chain, hienTai){
+  const khop = chain && chain === hienTai;
+  return `<table class="data kv"><tbody><tr><td>Root trên blockchain</td><td class="mono">${esc(rut(chain, 20))}</td></tr>`
+    + `<tr><td>Root dựng lại từ chuỗi hiện tại</td><td class="mono">${esc(rut(hienTai, 20))} <span class="tag ${khop ? "ok" : "bad"}">${khop ? "= khớp" : "≠ khác"}</span></td></tr></tbody></table>`;
+}
+function kiemTraLuuVet(){
+  thucHien(2, "Kiểm tra toàn vẹn chuỗi lưu vết", () => api("/api/luu-vet/kiem-tra"), (d) => {
+    if(!d.ok) return loi("out-2", d);
+    const cd = d.co_dien;
+    let html = d.hop_le ? hopTT("ok", `Chuỗi lưu vết nguyên vẹn — ${d.so_su_kien_hien_tai} sự kiện khớp cả 2 root đã neo trên blockchain`)
+                        : hopTT("bad", `Chuỗi lưu vết đã bị can thiệp — cả 2 cây đều phát hiện (root khác blockchain), nhưng chỉ ra chỗ bị can thiệp rất khác nhau`);
+    if(!d.trang_thai_khop_chain) html += hopTT("warn", "Cảnh báo: hash lá Gateway đang giữ không tạo ra đúng root đã neo trên blockchain");
+    if(d.tep_hong) html += hopTT("bad", "Tệp chuỗi lưu vết bị hỏng định dạng: " + esc(d.tep_hong));
+    const tg = veDongThoiGian(mucDongThoiGian(d.chuoi_hien_tai, d.ma_da_neo, d.sai_lech, true), true);
+    html += theDongThoiGian(tg, true);
+    if(!d.hop_le) html += theDomino(d);
+
+    const smtDs = d.sai_lech.length
+      ? d.sai_lech.map(x => `<li><b class="mono">${esc(x.ma)}</b> <span class="tag ${x.loai === "CHÈN" ? "warn" : "bad"}">${esc(x.loai)}</span></li>`).join("")
+      : `<li>Không có sai lệch</li>`;
+    const cdDs = (cd.chi_tiet || []).length
+      ? cd.chi_tiet.map(c => `<li>Vị trí <b>#${c.vi_tri}</b> → ${c.ma_tai_vi_tri ? `<span class="mono">${esc(c.ma_tai_vi_tri)}</span>` : "(trống)"} <span class="tag n">lệch</span>${c.bao_nham ? ` <span class="tag blue">báo nhầm — sự kiện này không bị đụng tới</span>` : ""}</li>`).join("")
+      : `<li>Không có sai lệch</li>`;
+    const ketLuanSmt = d.hop_le ? `<div class="cap">Mọi sự kiện khớp root đã neo.</div>` : "";
+    const ketLuanCd = cd.hop_le ? `<div class="cap">Mọi vị trí khớp root đã neo.</div>` : "";
+
+    html += `<div class="two">`
+      + `<div class="card"><div class="card-h">Sparse Merkle Tree <span class="m">— định vị theo mã sự kiện · ${esc(d.anchor_id)}</span></div><div class="card-b">`
+      + oRoot(d.root_tren_chain, d.root_hien_tai) + `<ul class="plain" style="margin-top:8px">${smtDs}</ul>${ketLuanSmt}</div></div>`
+      + `<div class="card"><div class="card-h">Merkle Tree cổ điển <span class="m">— định vị theo vị trí · ${esc(cd.tren_chain ? cd.anchor_id : "chưa neo (dữ liệu bản cũ)")}</span></div><div class="card-b">`
+      + oRoot(cd.root_tren_chain, cd.root_hien_tai) + `<ul class="plain" style="margin-top:8px">${cdDs}</ul>${ketLuanCd}</div></div>`
+      + `</div>`;
+
+    if(!d.hop_le){
+      let rows = "";
+      for(const x of d.sai_lech){
+        const cls = x.loai === "CHÈN" ? "warn" : "bad";
+        rows += `<tr class="${cls}"><td class="mono"><b>${esc(x.ma)}</b></td><td><span class="tag ${x.loai === "CHÈN" ? "warn" : "bad"}">${esc(x.loai)}</span></td><td>${esc(x.bang_chung)}`
+          + (x.hash_da_neo || x.hash_hien_tai ? `<div class="cap mono">${x.hash_da_neo ? "hash đã neo " + esc(rut(x.hash_da_neo, 12)) : ""}${x.hash_da_neo && x.hash_hien_tai ? " → " : ""}${x.hash_hien_tai ? "hiện tại " + esc(rut(x.hash_hien_tai, 12)) : ""}</div>` : "")
+          + `</td></tr>`;
+      }
+      html += `<div class="card"><div class="card-h">Căn cứ của Sparse Merkle Tree <span class="m">— proof cho từng sự kiện bị can thiệp</span></div><div class="tbl-wrap"><table class="data"><thead><tr><th>Mã sự kiện</th><th>Loại</th><th>Căn cứ (proof)</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }
+    html += `<div class="cap">${d.so_su_kien_da_neo} sự kiện đã neo · ${d.so_su_kien_hien_tai} sự kiện trong tệp hiện tại.</div>`;
+    $("out-2").innerHTML = html;
+    chaySoiThoiGian(tg);
+  });
+}
+
+const KQ_NGAN = {"Đã ghi Merkle Root lên blockchain": "đăng ký lô", "Toàn vẹn": "toàn vẹn", "Phát hiện thay đổi": "phát hiện thay đổi"};
+const nganKQ = (kq) => KQ_NGAN[kq] || (kq ? String(kq).slice(0, 20) : "");
+const LOAI_CSS = {"SỬA": "sua", "XÓA": "xoa", "CHÈN": "chen"};
+const LOAI_GIAI = {"SỬA": "khác lúc neo", "XÓA": "từng tồn tại", "CHÈN": "chưa từng neo"};
+
+function mucDongThoiGian(hienTai, maNeo, saiLech, coMat){
+  const loai = new Map(); (saiLech || []).forEach(x => { if(!loai.has(x.ma)) loai.set(x.ma, x.loai); });
+  const neo = new Set(maNeo || []), theoMa = new Map();
+  (hienTai || []).forEach(e => { if(e && e.ma && !theoMa.has(e.ma)) theoMa.set(e.ma, {ma: e.ma, kq: e.ket_qua, neo: neo.has(e.ma), conTrongTep: true}); });
+  if(coMat) (maNeo || []).forEach(m => { if(!theoMa.has(m)) theoMa.set(m, {ma: m, kq: null, neo: true, conTrongTep: false}); });
+  return [...theoMa.values()].sort((a, b) => String(a.ma).localeCompare(String(b.ma)))
+    .map(m => ({...m, loai: loai.get(m.ma) || (m.conTrongTep ? "" : "XÓA")}));
+}
+let TG_ID = 0;
+function veDongThoiGian(muc, ketLuan){
+  const id = "tg" + (++TG_ID), n = muc.length, W = 900, y = 128;
+  const sp = n > 1 ? Math.min(150, 740 / (n - 1)) : 0, x0 = 480 - sp * (n - 1) / 2;
+  const coKQ = n < 2 || sp >= 118, coGiai = n < 2 || sp >= 96;
+  const goc = n * .12 + .7;
+  let s = `<svg class="tg" id="${id}" viewBox="0 0 ${W} 232" role="img" aria-label="Dòng thời gian chứng cứ">`
+    + `<line class="tg-so-cai" x1="84" y1="34" x2="876" y2="34"/><text class="tg-so-cai-t" x="84" y="22">Sổ cái Hyperledger Fabric</text>`
+    + `<text class="tg-chi-t" x="24" y="${y + 4}" style="text-anchor:start">thời gian</text>`
+    + `<line class="tg-chi" x1="84" y1="${y}" x2="876" y2="${y}"/><path class="tg-chi" fill="none" d="M868 ${y - 6} L876 ${y} L868 ${y + 6}"/>`;
+  let k = 0;
+  muc.forEach((m, i) => {
+    const x = +(x0 + i * sp).toFixed(1), cls = ketLuan ? (LOAI_CSS[m.loai] || "ok") : "";
+    const tk = !ketLuan ? null : m.loai ? goc + .5 + (k++) * .5 : goc;
+    s += `<g class="tg-hat ${cls}" style="--d:${(i * .12).toFixed(2)}s${tk != null ? `;--k:${tk.toFixed(2)}s` : ""}"><title>${esc(m.ma)}</title>`;
+    s += m.neo ? `<line class="tg-neo" x1="${x}" y1="${y - 14}" x2="${x}" y2="38"/><path class="tg-dau" d="M${x} 29 l5 5 l-5 5 l-5 -5z"/>`
+               : `<line class="tg-neo-cut" x1="${x}" y1="${y - 14}" x2="${x}" y2="${y - 34}"/><text class="tg-hoi" x="${x}" y="${y - 40}">?</text>`;
+    s += `<circle class="tg-c" cx="${x}" cy="${y}" r="13"/>`;
+    if(ketLuan && m.loai === "SỬA") s += `<path class="tg-nut tg-kl" d="M${x - 5} ${y - 11} l4 6 l-4 4 l6 5 l-2 6"/><text class="tg-khac tg-kl" x="${x + 6}" y="80">≠</text>`;
+    s += `<text class="tg-ma" x="${x}" y="${y + 33}">${esc(m.ma)}</text>`;
+    if(coKQ) s += `<text class="tg-kq" x="${x}" y="${y + 50}">${esc(m.kq != null ? nganKQ(m.kq) : "(không còn trong tệp)")}</text>`;
+    if(ketLuan && m.loai === "XÓA") s += `<line class="tg-gach tg-kl" x1="${x - 30}" y1="${y + 29}" x2="${x + 30}" y2="${y + 29}"/>`;
+    if(ketLuan) s += m.loai ? `<text class="tg-loai tg-kl" x="${x}" y="${y + 74}">${m.loai}</text>` + (coGiai ? `<text class="tg-giai tg-kl" x="${x}" y="${y + 90}">${LOAI_GIAI[m.loai]}</text>` : "")
+                            : `<text class="tg-loai tg-kl" x="${x}" y="${y + 74}">✓ khớp</text>`;
+    s += `</g>`;
+  });
+  const xong = ketLuan ? goc + (k ? .5 + (k - 1) * .5 : 0) + .6 : n * .12 + 1.1;
+  return {id, n, xong, html: s + `</svg>`};
+}
+function theDongThoiGian(tg, ketLuan){
+  if(!tg.n) return "";
+  return `<div class="card"><div class="card-h">Dòng thời gian chứng cứ <span class="m">— ${ketLuan
+      ? "nứt đỏ = bị sửa · bóng mờ = bị xóa (vẫn còn dấu niêm phong) · nhấp nháy, không có sợi vàng = chèn giả"
+      : "mỗi hạt là 1 sự kiện, sợi vàng nối lên sổ cái nghĩa là đã được niêm phong"}</span></div><div class="card-b">${tg.html}</div></div>`;
+}
+function khiThay(el, fn){
+  if(!el) return;
+  if(!("IntersectionObserver" in window)) return fn();
+  const io = new IntersectionObserver((es) => { if(es.some(e => e.isIntersecting)){ io.disconnect(); fn(); } }, {threshold: .45});
+  io.observe(el);
+}
+function chaySoiThoiGian(tg){
+  const el = $(tg.id); if(!el) return;
+  khiThay(el, () => {
+    el.classList.add("chay"); vetSang(el, "M84 128 L876 128", "sig", 1600);
+    const dm = el.closest(".card") && el.closest(".card").parentElement.querySelector("svg.dm:not(.chay)");
+    if(dm) setTimeout(() => khiThay(dm, () => dm.classList.add("chay")), tg.xong * 1000);
+  });
+}
+
+function veDomino(d){
+  const cd = d.co_dien, neo = d.ma_da_neo || [], ht = d.chuoi_hien_tai || [];
+  const n = Math.max(neo.length, ht.length, 1), W = 900;
+  const lech = new Set(cd.vi_tri_sai || []), nham = new Set((cd.chi_tiet || []).filter(c => c.bao_nham).map(c => c.vi_tri));
+  const sp = Math.min(100, 820 / n), w = Math.min(84, sp - 14), x0 = (W - sp * (n - 1)) / 2;
+  let s = `<svg class="dm" viewBox="0 0 ${W} 312" role="img" aria-label="So sánh cây cổ điển và Sparse Merkle Tree">`
+    + `<text class="dm-t" x="24" y="24">Merkle Tree cổ điển</text>`;
+  for(let i = 0; i < n; i++){
+    const cx = x0 + i * sp, x = cx - w / 2, ma = ht[i] ? ht[i].ma : "(trống)", L = lech.has(i), N = nham.has(i), t = (.4 + i * .34).toFixed(2);
+    s += `<g class="dm-o ${L ? "nga" : "dung"}${N ? " nham" : ""}" style="--t:${t}s"><g class="dm-k"><rect x="${x.toFixed(1)}" y="56" width="${w.toFixed(1)}" height="64" rx="6"/>`
+       + `<text class="dm-vt" x="${cx.toFixed(1)}" y="74">vị trí #${i}</text><text class="dm-ma" x="${cx.toFixed(1)}" y="100">${esc(ma)}</text></g>`
+       + `<text class="dm-kq ${L ? (N ? "nham" : "lech") : "khop"}" x="${cx.toFixed(1)}" y="146">${L ? (N ? "báo nhầm" : "lệch") : "khớp"}</text></g>`;
+  }
+  const muc = mucDongThoiGian(ht, neo, d.sai_lech, true), m2 = Math.max(muc.length, 1);
+  const sp2 = Math.min(100, 820 / m2), w2 = Math.min(84, sp2 - 14), x02 = (W - sp2 * (m2 - 1)) / 2, goc = .4 + n * .34 + .6;
+  s += `<text class="dm-t" x="24" y="192">Sparse Merkle Tree</text>`;
+  muc.forEach((m, j) => {
+    const cx = x02 + j * sp2, x = cx - w2 / 2, c = LOAI_CSS[m.loai] || "khop", t = (goc + j * .12).toFixed(2);
+    s += `<g class="dm-o smt ${c === "khop" ? "dung" : c}" style="--t:${t}s"><g class="dm-k"><rect x="${x.toFixed(1)}" y="208" width="${w2.toFixed(1)}" height="64" rx="6"/>`
+       + `<text class="dm-ma" x="${cx.toFixed(1)}" y="244">${esc(m.ma)}</text></g>`
+       + `<text class="dm-kq ${c}" x="${cx.toFixed(1)}" y="296">${m.loai || "khớp"}</text></g>`;
+  });
+  return s + `</svg>`;
+}
+function theDomino(d){
+  return `<div class="card"><div class="card-b">${veDomino(d)}</div></div>`;
+}
+
+/* thử ghi đè sổ cái */
+function thuGhiDe(){
+  thucHien(3, "Thử ghi đè Merkle Root đã niêm phong", () => api("/api/blockchain/thu-ghi-de", {}), (d) => {
+    if(!d.ok) return loi("out-3", d);
+    const an = d.bi_tu_choi && d.nguyen_ven, id = "kh" + (++TG_ID);
+    $("out-3").innerHTML = hopTT(an ? "ok" : "bad", an ? `Blockchain từ chối ghi đè — Merkle Root của ${esc(d.ma)} vẫn nguyên vẹn` : `Cảnh báo: Merkle Root của ${esc(d.ma)} đã thay đổi`)
+      + `<div class="card"><div class="card-h">Thử phá tính bất biến của sổ cái <span class="m">— giao dịch thật, ký bằng chính tài khoản Admin của Org1</span></div><div class="card-b"><div class="khien-wrap">`
+      + `<div class="khien" id="${id}"><div class="khien-dau">${an ? conDau(d.root_that, "seal", 132) : conDau(d.root_sau, "bad", 132)}</div>`
+      + `<svg class="khien-lop" viewBox="0 0 320 230"><text class="khien-gia" x="8" y="30">root giả ${esc(rut(d.root_gia, 8))}</text></svg>`
+      + `<div class="khien-chu"${an ? "" : ' style="color:var(--alarm)"'}>${an ? "root thật · không đổi" : "root trên sổ cái · ĐÃ ĐỔI"}</div></div>`
+      + `<table class="data kv"><tbody>`
+      + `<tr><td>Bản ghi bị nhắm tới</td><td class="mono">${esc(d.ma)}<div class="cap" style="margin:2px 0 0;font-family:var(--sans);white-space:nowrap">niêm phong lúc ${esc(gio(d.thoi_diem_niem_phong))}</div></td></tr>`
+      + `<tr><td>Root thật trên sổ cái</td><td class="mono" style="color:var(--seal)">${esc(rut(d.root_that, 28))}</td></tr>`
+      + `<tr><td>Root giả gửi lên</td><td class="mono" style="color:#ff8f99">${esc(rut(d.root_gia, 28))}</td></tr>`
+      + `<tr><td>Phản hồi của chaincode</td><td><span class="tag ${d.bi_tu_choi ? "ok" : "bad"}">${d.bi_tu_choi ? "TỪ CHỐI" : "CHẤP NHẬN"}</span> ${esc(d.thong_bao)}</td></tr>`
+      + `<tr><td>Đọc lại bằng GetRoot</td><td class="mono">${esc(rut(d.root_sau, 28))} <span class="tag ${d.nguyen_ven ? "ok" : "bad"}">${d.nguyen_ven ? "= root thật" : "≠ root thật"}</span></td></tr>`
+      + `</tbody></table></div>`
+      + `</div></div>`;
+    khiThay($(id), () => chayKhien(id, an));
+  });
+}
+
+async function chayKhien(id, an){
+  const box = $(id); if(!box) return;
+  const svg = box.querySelector(".khien-lop"), dau = box.querySelector(".khien-dau"), gia = box.querySelector(".khien-gia");
+  await sleep(600);
+  await vetSang(svg, "M18 40 L105 85", "alarm", 650);
+  if(an){
+    dau.classList.add("choang");
+    xungSong(svg, 160, 110, "var(--seal)", 104, 900);
+    sleep(220).then(() => xungSong(svg, 160, 110, "var(--seal)", 86, 800));
+    await vetSang(svg, "M105 85 L24 176", "alarm", 600);
+    if(gia) gia.style.opacity = "0";
+  }
+  const chu = box.querySelector(".khien-chu"); if(chu) chu.classList.add("hien");
+}
+
+/* Blockchain */
+function xemBlockchain(){
+  thucHien(3, "Đọc toàn bộ dữ liệu trên blockchain", () => api("/api/blockchain"), (d) => {
+    if(!d.found){ $("out-3").innerHTML = hopTT("bad", "Không đọc được dữ liệu từ Hyperledger Fabric") + (d.error ? `<pre class="log">${esc(d.error)}</pre>` : ""); return; }
+    const ds = (d.danh_sach || []).slice().sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)) || String(b.id).localeCompare(String(a.id)));
+    let rows = "", nLo = 0, nLv = 0;
+    for(const r of ds){
+      const id = String(r.id || "");
+      const loai = id.startsWith("iot-") ? (nLo++, `<span class="tag ok">Lô dữ liệu</span>`)
+        : id.startsWith("luu-vet-cd-") ? `<span class="tag warn">Chuỗi lưu vết · cổ điển</span>`
+        : (nLv++, `<span class="tag blue">Chuỗi lưu vết · SMT</span>`);
+      rows += `<tr><td class="mono">${esc(id)}</td><td>${loai}</td><td class="mono">${esc(rut(r.root, 18))}</td><td>${esc(r.recordCount)}</td><td class="mono">${esc(gio(r.timestamp))}</td></tr>`;
+    }
+    $("out-3").innerHTML = hopTT("ok", `${d.so_luong_ban_ghi} bản ghi đang nằm trên sổ cái — ${nLo} lô dữ liệu, ${nLv} lần neo chuỗi lưu vết`)
+      + `<div class="card"><div class="tbl-wrap"><table class="data"><thead><tr><th>Mã</th><th>Loại</th><th>Merkle Root</th><th>Số bản ghi / sự kiện</th><th>Thời điểm ghi</th></tr></thead><tbody>${rows || `<tr><td colspan="5">Sổ cái chưa có dữ liệu</td></tr>`}</tbody></table></div></div>`;
+  });
+}
+
+/* Trạng thái Fabric */
+async function kiemTraFabric(){
+  const p = $("fabric"); p.className = "pill"; $("fabric-txt").textContent = "Đang kiểm tra Hyperledger Fabric…";
+  const d = await api("/api/trang-thai");
+  if(d.ket_noi){
+    p.className = "pill ok"; $("fabric-txt").textContent = `Hyperledger Fabric: đã kết nối · ${d.so_ban_ghi} bản ghi`; p.title = "Bấm để kiểm tra lại";
+    SO_ROOT = d.so_ban_ghi || 0;
+  }
+  else { p.className = "pill bad"; $("fabric-txt").textContent = "Hyperledger Fabric: chưa kết nối"; p.title = (d.error || "") + "\n\nBấm để kiểm tra lại"; }
+}
+
+(function themMarker(){
+  let d = "";
+  for(const [id, c] of [["mk","#33414f"],["mk-a","#5eead4"],["mk-d","#2a7d74"],["mk-b","#ff5d6c"]])
+    d += `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`;
+  d += `<filter id="sang" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
+     + `<pattern id="luoi-cham" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r=".8" fill="rgba(160,190,210,.09)"/></pattern>`
+     + `<linearGradient id="quet-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#5eead4" stop-opacity="0"/><stop offset=".5" stop-color="#5eead4" stop-opacity=".5"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></linearGradient>`;
+  document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${d}</defs></svg>`);
+})();
+[1, 2, 3].forEach(dungFlow);
+kiemTraFabric();
+</script>
+</body>
+</html>
